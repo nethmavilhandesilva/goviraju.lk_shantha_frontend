@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import Select from "react-select";
 import Layout from "../Layout/Layout";
 import '../../App.css';
@@ -10,6 +10,7 @@ import { SHOP_PHONE } from '../../config/shop';
 import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
 import PrintPreviewDialog from '../PrintPreviewDialog';
+import { tr } from '../../i18n';
 
 const routes = {
     markPrinted: "/sales/mark-printed",
@@ -111,9 +112,9 @@ const BreakdownDisplay = ({ sale, formatDecimal }) => {
                 <table className="w-full text-xs text-black" style={{ marginTop: "-6px" }}>
                     <thead>
                         <tr className="text-gray-500 border-b">
-                            <th className="text-left py-1">(වේලාව)</th>
-                            <th className="text-right py-1">(බර)</th>
-                            <th className="text-right py-1">(මලු)</th>
+                            <th className="text-left py-1">{tr("(වේලාව)")}</th>
+                            <th className="text-right py-1">{tr("(බර)")}</th>
+                            <th className="text-right py-1">{tr("(මලු)")}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -200,7 +201,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
                 <div className="flex items-center justify-center gap-2 mb-1">
                     <h2 className="font-bold text-white whitespace-nowrap" style={{ fontSize: '14px' }}>
-                        {type === "printed" ? "මුද්‍රණය කළ" : "මුද්‍රණය නොකළ"}
+                        {type === "printed" ? tr("මුද්‍රණය කළ") : tr("මුද්‍රණය නොකළ")}
                     </h2>
 
                     {/* Only show the checkbox for the "printed" column */}
@@ -213,7 +214,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
 
                 <input
                     type="text"
-                    placeholder={`සෙවීම ${type === "printed" ? "බිල්පත් අංකය/කේතය..." : "ගනුදෙනු කේතය..."}`}
+                    placeholder={`${tr("සෙවීම")} ${type === "printed" ? tr("බිල්පත් අංකය/කේතය...") : tr("ගනුදෙනු කේතය...")}`}
                     value={searchQuery}
                     onChange={(e) => onSearchChange(e.target.value.toUpperCase())}
                     className="px-4 py-0.5 border rounded-xl focus:ring-2 focus:ring-blue-300 uppercase block mx-auto"
@@ -221,7 +222,7 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                 />
             </div>
             <div className="py-1">
-                {displayItems.length === 0 ? (<p className="text-gray-700 p-2 text-center text-xs">වාර්තා නොමැත.</p>) : (
+                {displayItems.length === 0 ? (<p className="text-gray-700 p-2 text-center text-xs">{tr("වාර්තා නොමැත.")}</p>) : (
                     <ul className="flex flex-col px-1">
                         {displayItems.map((item) => {
                             let customerCode, displayText, totalAmount, billSales;
@@ -375,24 +376,24 @@ const SalesSummaryFooter = ({ sales, formatDecimal }) => {
     return (
         <div className="sales-totals-bar flex flex-row flex-nowrap items-center justify-between w-full p-2 mt-2 rounded-xl border-2 border-blue-500 bg-gray-900 text-white font-bold shadow-lg overflow-hidden">
             <div className="flex items-center gap-4 px-3 border-r border-gray-700 flex-1 justify-center">
-                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap">එකතුව:</span>
+                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap">{tr("එකතුව:")}</span>
                 <span className="text-white text-sm whitespace-nowrap" style={{ marginLeft: '6px' }}>
                     {formatDecimal(totals.billTotal)}
                 </span>
 
             </div>
             <div className="flex items-center gap-2 px-3 border-r border-gray-700 flex-1 justify-center" style={{ marginLeft: '20px', transform: 'translateY(-24px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap" style={{ marginLeft: '140px' }}>බෑග් මිල:</span>
+                <span className="text-gray-400 uppercase text-[10px] whitespace-nowrap" style={{ marginLeft: '140px' }}>{tr("බෑග් මිල:")}</span>
                 <span className="text-white text-sm whitespace-nowrap" style={{ marginLeft: '6px' }}>{formatDecimal(totals.totalBagPrice)}</span>
             </div>
             <div className="flex flex-row items-center whitespace-nowrap px-4 border-r border-gray-700 h-full ml-auto" style={{ transform: 'translateY(-48px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '310px' }}>කාම්කරු:</span>
+                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '310px' }}>{tr("කාම්කරු:")}</span>
                 <span className="font-bold text-sm" style={{ marginLeft: '6px' }}>0</span>
             </div>
             <div className="flex flex-row items-center whitespace-nowrap px-4 border-r border-gray-700 h-full ml-auto" style={{ transform: 'translateY(-72px)' }}>
-                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '480px' }}>ගෙවිය:</span>
+                <span className="text-gray-400 uppercase text-[10px] mr-2" style={{ marginLeft: '480px' }}>{tr("ගෙවිය:")}</span>
                 <span className="font-bold text-sm text-yellow-400" style={{ marginLeft: '6px' }}>{formatDecimal(finalPayable)}</span>
-                <span className="text-gray-400 text-[10px]" style={{ marginLeft: '6px' }}>(කුලිය: {formatDecimal(totals.totalKuliya)})</span>
+                <span className="text-gray-400 text-[10px]" style={{ marginLeft: '6px' }}>{tr("(කුලිය:")} {formatDecimal(totals.totalKuliya)})</span>
             </div>
         </div>
     );
@@ -722,6 +723,11 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
     );
 });
 
+// One shared formatter: creating an Intl.NumberFormat per call was the most expensive part of
+// re-rendering the tables on every keystroke.
+const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
+
 const initialFormData = { customer_code: "", customer_name: "", supplier_code: "", code: "", item_code: "", item_name: "", weight: "", price_per_kg: "", pack_due: "", total: "", packs: "", given_amount: "", pack_cost: "", telephone_no: "", kuliya: "", };
 const fieldOrder = ["telephone_no", "customer_code_input", "customer_code_select", "supplier_code", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "customer_code_input", customer_code_input: "supplier_code", customer_code_select: "supplier_code", given_amount: "supplier_code", supplier_code: "item_code_select", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
@@ -732,9 +738,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // Use propPrintMode if available, otherwise use local state
     const printMode = propPrintMode || localPrintMode;
     const setPrintMode = propSetPrintMode || setLocalPrintMode;
-    // Add this with your other state declarations
-    const [allSalesRecords, setAllSalesRecords] = useState([]);
-    const [isLoadingAllSales, setIsLoadingAllSales] = useState(false);
+    // True until the first load of sales data finishes (drives the records table's loading row)
+    const [isLoadingAllSales, setIsLoadingAllSales] = useState(true);
     // Last printed bill's final total, persisted in localStorage so it survives reloads/navigation
     // Bill waiting in the app's own print window (F1): nothing is marked printed until Print
     const [printJob, setPrintJob] = useState(null);
@@ -746,39 +751,6 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             return null;
         }
     });
-    // Newest-first view of allSalesRecords for the records table, without disturbing the
-    // original array's order (totals/reduce elsewhere don't care about order).
-    const sortedAllSalesRecords = useMemo(() => {
-        return [...allSalesRecords].sort((a, b) => (b.id || 0) - (a.id || 0));
-    }, [allSalesRecords]);
-    // Add this function to fetch all sales records
-    const fetchAllSalesRecords = async () => {
-        try {
-            setIsLoadingAllSales(true);
-            const response = await api.get(routes.sales);
-            const salesData = response.data.data || response.data.sales || response.data;
-
-            // Ensure we have an array
-            const salesArray = Array.isArray(salesData) ? salesData : [];
-
-            setAllSalesRecords(salesArray);
-        } catch (error) {
-            console.error("Failed to fetch all sales records:", error);
-            setAllSalesRecords([]);
-        } finally {
-            setIsLoadingAllSales(false);
-        }
-    };
-    // Add this function after your fetchAllSalesRecords function
-    const refreshAllSalesData = async () => {
-        await fetchAllSalesRecords();
-    };
-    // Add this useEffect after your existing fetchInitialData
-    useEffect(() => {
-        // Fetch all sales records from database
-        fetchAllSalesRecords();
-    }, []);
-
     const refs = {
         telephone_no: useRef(null), customer_code_input: useRef(null), customer_code_select: useRef(null), given_amount: useRef(null),
         supplier_code: useRef(null), item_code_select: useRef(null), item_name: useRef(null),
@@ -809,6 +781,28 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         searchQueries, errors, loanAmount, isManualClear, formData, packCost, isLoading, customers,
         items, suppliers, isPrinting, billSize, gridPricePerKg, selectedSaleForBreakdown, currentUser,
     } = state;
+
+    // --- Single source of truth for the sales list ---
+    // allSalesRef always holds the latest list, even between a setState and the next render,
+    // so async handlers (F1/F5/save callbacks) never work from a stale closure snapshot.
+    const allSalesRef = useRef(allSales);
+    allSalesRef.current = allSales;
+    // Bumped on every local change to the list; a poll response that started before a local
+    // change is discarded so it can't wipe out a record that was just saved/printed.
+    const localSalesVersionRef = useRef(0);
+    const commitAllSales = (updater) => {
+        const next = typeof updater === 'function' ? updater(allSalesRef.current) : updater;
+        allSalesRef.current = next;
+        localSalesVersionRef.current += 1;
+        setState(prev => ({ ...prev, allSales: next }));
+    };
+
+    // The "All Sales Records" table shows the same /sales list (it used to be fetched twice)
+    const allSalesRecords = allSales;
+    // Newest-first view for the records table, without disturbing the original array's order
+    const sortedAllSalesRecords = useMemo(() => {
+        return [...allSalesRecords].sort((a, b) => (b.id || 0) - (a.id || 0));
+    }, [allSalesRecords]);
 
     // --- Logic for Farmer Lists (Admin View) ---
     const printedFarmers = useMemo(() => {
@@ -887,8 +881,13 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         // Convert map back to array
         return Array.from(combinedMap.values());
     };
-    // Auto-calculate Kuliya when weight, packs, or item changes
+    // Auto-calculate Kuliya when weight, packs, or item changes.
+    // The local formula fills the field instantly; the backend check is debounced so typing a
+    // weight doesn't fire one request per keystroke (those queued up on the server in front of
+    // the actual save), and a late answer for an older value is ignored.
     useEffect(() => {
+        let cancelled = false;
+        let timer = null;
         const fetchKuliya = async () => {
             // Don't calculate if required fields are missing
             if (!formData.item_code || !formData.weight || !formData.packs) {
@@ -913,29 +912,32 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
             }
 
-            try {
-                // Find the selected item to get bag_real_weight
-                const selectedItem = items.find(i => i.no === formData.item_code);
-                const bagRealWeight = selectedItem?.bag_real_price || 0;
+            timer = setTimeout(async () => {
+                try {
+                    // Find the selected item to get bag_real_weight
+                    const selectedItem = items.find(i => i.no === formData.item_code);
+                    const bagRealWeight = selectedItem?.bag_real_price || 0;
 
-                const response = await api.post('/sales/calculate-kuliya', {
-                    item_code: formData.item_code,
-                    item_name: formData.item_name,
-                    weight: parseFloat(formData.weight) || 0,
-                    packs: parseInt(formData.packs) || 0,
-                    bag_real_weight: bagRealWeight
-                });
+                    const response = await api.post('/sales/calculate-kuliya', {
+                        item_code: formData.item_code,
+                        item_name: formData.item_name,
+                        weight: parseFloat(formData.weight) || 0,
+                        packs: parseInt(formData.packs) || 0,
+                        bag_real_weight: bagRealWeight
+                    });
 
-                if (response.data.kuliya !== undefined && !state.isKuliyaManuallyChanged) {
-                    setFormData(prev => ({ ...prev, kuliya: response.data.kuliya }));
+                    if (!cancelled && response.data.kuliya !== undefined && !state.isKuliyaManuallyChanged) {
+                        setFormData(prev => ({ ...prev, kuliya: response.data.kuliya }));
+                    }
+                } catch (error) {
+                    console.error("Failed to calculate Kuliya:", error);
+                    // Local value set above already stands as the fallback
                 }
-            } catch (error) {
-                console.error("Failed to calculate Kuliya:", error);
-                // Local value set above already stands as the fallback
-            }
+            }, 300);
         };
 
         fetchKuliya();
+        return () => { cancelled = true; if (timer) clearTimeout(timer); };
     }, [formData.item_code, formData.item_name, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged]);
     const calculateKuliyaLocally = (itemCode, itemName, weight, packs, items) => {
         // Find item to get bag_real_weight
@@ -972,7 +974,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         }
 
         const saleToSelect = displayedSales.find(s => s.id === saleId);
-        if (!saleToSelect) return;
+        if (!saleToSelect || saleToSelect._pending) return;
 
         const isCurrentlySelected = state.selectedSalesIds.includes(saleId);
 
@@ -1009,7 +1011,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const first = displayedSales[0];
         setState(prev => ({
             ...prev,
-            selectedSalesIds: displayedSales.map(s => s.id),
+            selectedSalesIds: displayedSales.filter(s => !s._pending).map(s => s.id),
             selectionCriteria: prev.selectionCriteria || { customer_code: first.customer_code, item_code: first.item_code }
         }));
     };
@@ -1027,6 +1029,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const handleRightClick = (e, sale) => {
         e.preventDefault();
         e.stopPropagation();
+        if (sale?._pending) return;
 
         const isSelected = state.selectedSalesIds.includes(sale.id);
 
@@ -1075,8 +1078,6 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 customer_code: finalCustomerCode
             });
 
-            await fetchAllSalesRecords();
-
             // Full page refresh
             window.location.reload();
         } catch (error) {
@@ -1122,14 +1123,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                     updatedSalesMap[sale.id] = sale;
                 });
 
+                commitAllSales(prev => prev.map(s => updatedSalesMap[s.id] ? updatedSalesMap[s.id] : s));
                 updateState({
-                    allSales: allSales.map(s => updatedSalesMap[s.id] ? updatedSalesMap[s.id] : s),
                     selectedSalesIds: [], // Clear selection after update
                     bulkUpdateContextMenu: { show: false, x: 0, y: 0 },
                     bulkUpdateSupplierCode: "", // Reset
                     isSubmitting: false
                 });
-                await fetchAllSalesRecords();
+                fetchSalesOnly();
 
             } else {
                 throw new Error(response.data.message || "Update failed");
@@ -1220,13 +1221,6 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         return "";
     }, [selectedPrintedCustomer, printedSales]);
 
-    const formatDecimal = (value) => {
-        return new Intl.NumberFormat('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        }).format(Number(value || 0));
-    };
-
 
     const fetchLoanAmount = async (customerCode) => {
         if (!customerCode) return updateState({ loanAmount: 0 });
@@ -1246,8 +1240,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             const customersData = resCustomers.data.data || resCustomers.data.customers || resCustomers.data || [];
             const itemsData = resItems.data.data || resItems.data.items || resItems.data || [];
             const suppliersData = resSuppliers.data.data || resSuppliers.data.suppliers || resSuppliers.data || [];
+            commitAllSales(Array.isArray(salesData) ? salesData : []);
             updateState({
-                allSales: salesData,
                 customers: customersData,
                 items: itemsData,
                 suppliers: suppliersData,
@@ -1256,23 +1250,38 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             });
         } catch {
             updateState({ errors: { form: 'Failed to load data. Check console.' } });
+        } finally {
+            setIsLoadingAllSales(false);
         }
     };
 
-    // Lightweight refresh of just the sales list (used for real-time sidebar sync, no full page reload)
+    // Lightweight refresh of just the sales list (used for real-time sidebar sync, no full page reload).
+    // If the list was changed locally while this request was in flight (a save, print or F5),
+    // the response is older than what is on screen, so it is dropped; the next poll catches up.
+    // Records still being saved (pending rows) are kept on screen.
     const fetchSalesOnly = async () => {
+        const versionAtStart = localSalesVersionRef.current;
         try {
             const res = await api.get(routes.sales);
+            if (localSalesVersionRef.current !== versionAtStart) return;
             const salesData = res.data.data || res.data.sales || res.data || [];
-            updateState({ allSales: salesData });
+            if (!Array.isArray(salesData)) return;
+            const pendingRows = allSalesRef.current.filter(s => s._pending);
+            allSalesRef.current = pendingRows.length ? [...salesData, ...pendingRows] : salesData;
+            setState(prev => ({ ...prev, allSales: allSalesRef.current }));
         } catch (error) {
             console.error("Failed to refresh sales data:", error);
         }
     };
 
-    // Poll the database periodically so the printed/unprinted sidebars stay live without reloading the page
+    // Poll the database periodically so the printed/unprinted sidebars stay live without reloading the page.
+    // Skipped while saves are in flight or the print window is open, so the poll never competes
+    // with the requests the cashier is actually waiting on.
+    const printJobOpenRef = useRef(false);
+    printJobOpenRef.current = !!printJob;
     useEffect(() => {
         const interval = setInterval(() => {
+            if (pendingSaveRequestsRef.current.length > 0 || printJobOpenRef.current) return;
             fetchSalesOnly();
         }, 5000);
         return () => clearInterval(interval);
@@ -1469,7 +1478,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                 // STOP RIGHT HERE: If weight is completely blank, enforce input
                 if (!weightValue) {
-                    updateState({ errors: { form: "කරුණාකර බර ඇතුළත් කරන්න" } });
+                    updateState({ errors: { form: tr("කරුණාකර බර ඇතුළත් කරන්න") } });
                     refs.weight.current?.focus();
                     refs.weight.current?.select();
                     return; // Enforces the hold at the weight field
@@ -1478,7 +1487,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 // Enforce correct value formatting
                 const weightNum = parseFloat(weightValue);
                 if (isNaN(weightNum) || weightNum <= 0) {
-                    updateState({ errors: { form: "කරුණාකර වලංගු බරක් ඇතුළත් කරන්න" } });
+                    updateState({ errors: { form: tr("කරුණාකර වලංගු බරක් ඇතුළත් කරන්න") } });
                     refs.weight.current?.focus();
                     refs.weight.current?.select();
                     return;
@@ -1700,6 +1709,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     };
 
     const handleEditClick = (sale) => {
+        // A row still being saved has no real id yet — it becomes editable once the save lands
+        if (sale?._pending) return;
         // If same record clicked again → clear fields EXCEPT customer/contact fields
         if (state.editingSaleId === sale.id) {
             setFormData((prev) => ({
@@ -1814,13 +1825,41 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         });
     };
     const handleDeleteRecord = async (saleId) => {
-        if (!saleId || !window.confirm("Are you sure you want to delete this sales record?")) return;
+        if (!saleId || saleId < 0 || !window.confirm("Are you sure you want to delete this sales record?")) return;
         try {
             await api.delete(`${routes.sales}/${saleId}`);
-            await fetchAllSalesRecords();
-            updateState({ allSales: allSales.filter(s => s.id !== saleId) });
+            commitAllSales(prev => prev.filter(s => s.id !== saleId));
             if (editingSaleId === saleId) handleClearForm();
         } catch (error) { updateState({ errors: { form: error.response?.data?.message || error.message } }); }
+    };
+
+    // Waits for any record saves still in flight, so the latest list includes them
+    const waitForPendingSaves = async () => {
+        const pending = pendingSaveRequestsRef.current.slice();
+        if (pending.length > 0) await Promise.allSettled(pending);
+    };
+
+    // The records on the current bill (same selection the table shows), taken from the latest
+    // list rather than this render's snapshot. Rows still being saved are left out.
+    const getCurrentBillSales = () => {
+        const list = allSalesRef.current.filter(s => !s._pending);
+        let sales = list.filter(s => s.id && s.bill_printed !== 'Y' && s.bill_printed !== 'N');
+        if (selectedUnprintedCustomer) {
+            sales = [...sales, ...list.filter(s => (s.bill_printed === 'N' || !s.bill_printed) && s.customer_code === selectedUnprintedCustomer)];
+        } else if (selectedPrintedCustomer) {
+            if (selectedPrintedCustomer.includes('-')) {
+                const [cCode, bNo] = selectedPrintedCustomer.split('-');
+                sales = [...sales, ...list.filter(s => s.bill_printed === 'Y' && s.customer_code === cCode && String(s.bill_no) === String(bNo))];
+            } else {
+                sales = [...sales, ...list.filter(s => s.bill_printed === 'Y' && s.customer_code === selectedPrintedCustomer)];
+            }
+        }
+        const seenIds = new Set();
+        return sales.filter(s => {
+            if (!s.id || seenIds.has(s.id)) return false;
+            seenIds.add(s.id);
+            return true;
+        });
     };
 
     const handleSubmitGivenAmount = async (e) => {
@@ -1830,7 +1869,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const customerCode = (formData.customer_code || autoCustomerCode).trim().toUpperCase();
         if (!customerCode) return null;
 
-        const salesToUpdate = displayedSales.filter(s => s.id);
+        await waitForPendingSaves();
+        const salesToUpdate = getCurrentBillSales();
         if (salesToUpdate.length === 0) return null;
 
         try {
@@ -1870,9 +1910,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             const updatedSalesMap = {};
             updatedSalesFromApi.forEach(sale => { updatedSalesMap[sale.id] = sale; });
 
-            updateState({
-                allSales: allSales.map(s => updatedSalesMap[s.id] ? updatedSalesMap[s.id] : s)
-            });
+            commitAllSales(prev => prev.map(s => updatedSalesMap[s.id] ? updatedSalesMap[s.id] : s));
 
             return updatedSalesFromApi;
         } catch (error) {
@@ -1900,7 +1938,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         for (const field of requiredFields) {
             const value = formData[field.key];
             if (value === null || value === undefined || value.toString().trim() === "") {
-                updateState({ errors: { form: `කරුණාකර ${field.label} ඇතුළත් කරන්න` } });
+                updateState({ errors: { form: `${tr("කරුණාකර")} ${field.label} ${tr("ඇතුළත් කරන්න")}` } });
                 const targetRef = refs[field.ref];
                 if (targetRef?.current) {
                     targetRef.current.focus();
@@ -1916,7 +1954,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
         // Printed bills are closed: existing records can still be edited, but no new ones added
         if (!isEditing && selectedPrintedCustomer) {
-            updateState({ errors: { form: "මුද්‍රණය කළ බිලට නව වාර්තා එක් කළ නොහැක" } });
+            updateState({ errors: { form: tr("මුද්‍රණය කළ බිලට නව වාර්තා එක් කළ නොහැක") } });
             return;
         }
         const customerCode = (formData.customer_code || autoCustomerCode).toUpperCase();
@@ -1962,9 +2000,46 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const url = isEditing ? `${routes.sales}/${editingSaleId}` : routes.sales;
         const method = isEditing ? "put" : "post";
 
-        // --- INSTANT UI RESET: clear the form and jump the cursor to supplier_code right away
-        // so data entry isn't blocked — but the table itself only updates once the record is
-        // actually confirmed saved below, never before. ---
+        // --- INSTANT UI: show the record in the table right away as a pending row (computed the
+        // same way the server does: net weight = weight − bag weight × packs), clear the form and
+        // jump the cursor to supplier_code. The pending row is swapped for the saved record when
+        // the server answers, or removed again if the save fails. Pending rows can't be edited,
+        // deleted, selected or printed until they are saved. ---
+        const selectedItem = items.find(i => String(i.no) === String(formData.item_code));
+        const grossWeight = parseFloat(formData.weight) || 0;
+        const packsNum = parseInt(formData.packs) || 0;
+        const netWeight = grossWeight - (parseFloat(selectedItem?.bag_real_price) || 0) * packsNum;
+        const optimisticFields = {
+            supplier_code: payload.supplier_code,
+            customer_code: payload.customer_code,
+            customer_name: payload.customer_name,
+            item_code: payload.item_code,
+            item_name: payload.item_name,
+            weight: netWeight,
+            price_per_kg: payload.price_per_kg,
+            pack_due: payload.pack_due,
+            packs: packsNum,
+            total: netWeight * payload.price_per_kg,
+            Kuliya: payload.kuliya || 0,
+            _pending: true,
+        };
+
+        const tempId = isEditing ? null : -(Date.now() + Math.random());
+        const originalRecord = isEditing ? allSalesRef.current.find(s => s.id === editingSaleId) : null;
+        if (isEditing) {
+            commitAllSales(prev => prev.map(s => s.id === editingSaleId ? { ...s, ...optimisticFields } : s));
+        } else {
+            commitAllSales(prev => [...prev, {
+                id: tempId,
+                ...optimisticFields,
+                CustomerPackCost: parseFloat(selectedItem?.pack_cost) || 0,
+                CustomerPackLabour: parseFloat(selectedItem?.pack_due) || 0,
+                given_amount: payload.given_amount,
+                ...(billPrintedStatus && { bill_printed: billPrintedStatus }),
+                ...(billNoToUse && { bill_no: billNoToUse }),
+            }]);
+        }
+
         setFormData({ ...initialFormData, customer_code: customerCode, customer_name: currentCustomerName, telephone_no: currentTelephone, supplier_code: currentSupplierCode });
         updateState({ errors: {}, editingSaleId: null, isManualClear: false, priceManuallyChanged: false, gridPricePerKg: "" });
         if (refs.supplier_code.current) {
@@ -1973,34 +2048,34 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         }
 
         // --- 4. API EXECUTION ---
-        const requestPromise = api[method](url, payload);
-        pendingSaveRequestsRef.current.push(requestPromise);
-        try {
-            const response = await requestPromise;
+        // The tracked promise covers the request AND merging its result into the list, so
+        // F1/F5/given-amount can wait on it and then read a list that already includes it.
+        const savePromise = (async () => {
+            try {
+                const response = await api[method](url, payload);
 
-            // --- 5. DATA SYNC: the record is now saved in the database — show it in the table.
-            // Uses a functional setState so this merges against whatever the LATEST allSales
-            // is at the moment this specific request resolves — not the allSales snapshot from
-            // when this submit started. With several saves in flight at once (fast typing),
-            // merging against a stale snapshot would let a later-resolving save silently
-            // overwrite/erase an earlier one's just-added record. ---
-            let updatedSales = response.data.sales || [response.data.sale || response.data.data || response.data];
-            const updatedIds = updatedSales.map(s => s.id);
-
-            setState(prev => ({
-                ...prev,
-                allSales: prev.allSales.filter(s => !updatedIds.includes(s.id)).concat(updatedSales)
-            }));
-
-            // Refresh the all-sales table in the background — no need to block on it
-            fetchAllSalesRecords();
-        } catch (error) {
-            updateState({
-                errors: { form: error.response?.data?.message || error.message || "An error occurred" }
-            });
-        } finally {
-            pendingSaveRequestsRef.current = pendingSaveRequestsRef.current.filter(p => p !== requestPromise);
-        }
+                // --- 5. DATA SYNC: merge against the LATEST list (allSalesRef), not this
+                // submit's snapshot, so several saves resolving out of order never erase each other.
+                const updatedSales = response.data.sales || [response.data.sale || response.data.data || response.data];
+                const updatedIds = new Set(updatedSales.map(s => s.id));
+                commitAllSales(prev => prev
+                    .filter(s => s.id !== tempId && !updatedIds.has(s.id))
+                    .concat(updatedSales));
+            } catch (error) {
+                // Roll back the pending row (or the edited row's original values)
+                if (isEditing) {
+                    commitAllSales(prev => prev.map(s => s.id === editingSaleId ? (originalRecord || { ...s, _pending: false }) : s));
+                } else {
+                    commitAllSales(prev => prev.filter(s => s.id !== tempId));
+                }
+                updateState({
+                    errors: { form: error.response?.data?.message || error.message || "An error occurred" }
+                });
+            }
+        })();
+        pendingSaveRequestsRef.current.push(savePromise);
+        await savePromise;
+        pendingSaveRequestsRef.current = pendingSaveRequestsRef.current.filter(p => p !== savePromise);
     };
     const handleCustomerClick = async (type, customerCode, billNo = null, salesRecords = []) => {
         if (state.isPrinting) return;
@@ -2096,18 +2171,152 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
         updateState({ editingSaleId: null, isManualClear: false, customerSearchInput: "", priceManuallyChanged: false, gridPricePerKg: "" });
     };
+    // Stable callbacks for the memoized sidebar lists (new functions every render made
+    // React.memo useless, so both lists re-rendered on every keystroke).
+    const handleCustomerClickRef = useRef(handleCustomerClick);
+    handleCustomerClickRef.current = handleCustomerClick;
+    const stableHandleCustomerClick = useCallback((...args) => handleCustomerClickRef.current(...args), []);
+    const handlePrintedSearchChange = useCallback((value) => setState(prev => ({ ...prev, searchQueries: { ...prev.searchQueries, printed: value } })), []);
+    const handleUnprintedSearchChange = useCallback((value) => setState(prev => ({ ...prev, searchQueries: { ...prev.searchQueries, unprinted: value } })), []);
+    const toggleCashFilter = useCallback(() => setState(prev => ({ ...prev, isCashFilterActive: !prev.isCashFilterActive })), []);
+
+    // "All Sales Records" table: rebuilt only when the list or the row being edited changes,
+    // not on every keystroke in the entry form.
+    const handleEditClickRef = useRef(handleEditClick);
+    handleEditClickRef.current = handleEditClick;
+    const allSalesRecordRows = useMemo(() => (
+        sortedAllSalesRecords.map((sale, index) => (
+                                                            <tr
+                                                                key={sale.id || index}
+                                                                onClick={() => handleEditClickRef.current(sale)}
+                                                                style={{
+                                                                    borderBottom: "1px solid #2a2a3e",
+                                                                    cursor: "pointer",
+                                                                    backgroundColor:
+                                                                        editingSaleId === sale.id
+                                                                            ? "#1e3a5f"
+                                                                            : "transparent",
+                                                                    transition: "background-color 0.2s"
+                                                                }}
+                                                                onMouseEnter={(e) => {
+                                                                    if (editingSaleId !== sale.id) {
+                                                                        e.currentTarget.style.backgroundColor = "#252540";
+                                                                    }
+                                                                }}
+                                                                onMouseLeave={(e) => {
+                                                                    if (editingSaleId !== sale.id) {
+                                                                        e.currentTarget.style.backgroundColor = "transparent";
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <td style={{ padding: "8px" }}>
+                                                                    {sale.bill_no || "-"}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px", fontWeight: "500" }}>
+                                                                    {sale.customer_code || "-"}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px" }}>
+                                                                    {sale.supplier_code || "-"}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px" }}>
+                                                                    {sale.item_code || "-"}
+                                                                </td>
+
+                                                                <td
+                                                                    style={{
+                                                                        padding: "8px",
+                                                                        maxWidth: "150px",
+                                                                        overflow: "hidden",
+                                                                        textOverflow: "ellipsis",
+                                                                        whiteSpace: "nowrap"
+                                                                    }}
+                                                                    title={sale.item_name}
+                                                                >
+                                                                    {sale.item_name || "-"}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                    {formatDecimal(sale.weight)}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                    {formatDecimal(sale.price_per_kg)}
+                                                                </td>
+
+                                                                <td style={{ padding: "8px", textAlign: "right" }}>
+                                                                    {sale.packs || "0"}
+                                                                </td>
+
+                                                                <td
+                                                                    style={{
+                                                                        padding: "8px",
+                                                                        textAlign: "right",
+                                                                        color:
+                                                                            sale.Kuliya > 0
+                                                                                ? "#ffd700"
+                                                                                : "#888"
+                                                                    }}
+                                                                >
+                                                                    {formatDecimal(sale.Kuliya || 0)}
+                                                                </td>
+
+                                                                <td
+                                                                    style={{
+                                                                        padding: "8px",
+                                                                        textAlign: "right",
+                                                                        fontWeight: "bold",
+                                                                        color: "#4ade80"
+                                                                    }}
+                                                                >
+                                                                    {formatDecimal(sale.total || 0)}
+                                                                </td>
+                                                            </tr>
+                                                        ))
+    ), [sortedAllSalesRecords, editingSaleId]);
+    const allSalesRecordTotals = useMemo(() => allSalesRecords.reduce((acc, s) => {
+        acc.weight += parseFloat(s.weight) || 0;
+        acc.total += parseFloat(s.total) || 0;
+        return acc;
+    }, { weight: 0, total: 0 }), [allSalesRecords]);
+
+    // F5 (hold bill): the bill moves to the unprinted list and the screen clears at once; the
+    // server is told in the background. If the server refuses, the records are put back.
+    const holdInFlightRef = useRef(false);
     const handleMarkAllProcessed = async () => {
-        const salesToProcess = [...newSales, ...unprintedSales];
-        if (salesToProcess.length === 0) return;
+        if (holdInFlightRef.current) return;
+        holdInFlightRef.current = true;
         try {
-            const response = await api.post(routes.markAllProcessed, { sales_ids: salesToProcess.map(s => s.id) });
-            if (response.data.success) {
-                updateState({ allSales: allSales.map(s => salesToProcess.some(ps => ps.id === s.id) ? { ...s, bill_printed: "N" } : s) });
-                handleClearForm();
-                updateState({ selectedUnprintedCustomer: null, selectedPrintedCustomer: null });
-                refs.customer_code_input.current?.focus();
-            }
-        } catch (err) { console.error("Failed to mark sales as processed:", err.message); }
+            // Records entered a moment ago must be saved first, or they'd be left behind
+            await waitForPendingSaves();
+
+            const salesToProcess = allSalesRef.current.filter(s =>
+                !s._pending && s.id && (s.bill_printed === 'N' || !s.bill_printed || s.bill_printed === ''));
+            if (salesToProcess.length === 0) return;
+
+            const ids = new Set(salesToProcess.map(s => s.id));
+            const previousStatus = new Map(salesToProcess.map(s => [s.id, s.bill_printed]));
+
+            // --- Instant UI ---
+            commitAllSales(prev => prev.map(s => ids.has(s.id) ? { ...s, bill_printed: "N" } : s));
+            handleClearForm();
+            updateState({ selectedUnprintedCustomer: null, selectedPrintedCustomer: null });
+            refs.customer_code_input.current?.focus();
+
+            // --- Server in the background ---
+            const rollback = (reason) => {
+                console.error("Failed to mark sales as processed:", reason);
+                commitAllSales(prev => prev.map(s => ids.has(s.id) ? { ...s, bill_printed: previousStatus.get(s.id) } : s));
+                updateState({ errors: { form: "Hold (F5) failed — the bill was not saved as unprinted. Please press F5 again." } });
+            };
+            api.post(routes.markAllProcessed, { sales_ids: [...ids] })
+                .then(response => { if (!response.data.success) rollback(response.data.message); })
+                .catch(err => rollback(err.message));
+        } finally {
+            holdInFlightRef.current = false;
+        }
     };
     const printSingleContent = async (html, customerName) => {
         return new Promise((resolve) => {
@@ -2163,7 +2372,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', backgroundColor: '#111439' }}>
                         <span style={{ color: 'white', fontWeight: 'bold', fontSize: '14px' }}>
-                            බිල් පෙරදසුන (F2) — {customerName}
+                            {tr("බිල් පෙරදසුන (F2) —")} {customerName}
                         </span>
                         <button
                             onClick={onClose}
@@ -2193,48 +2402,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const handlePrintAndClear = async () => {
         // If any record submitted moments ago is still mid-request, wait for it to land
         // before deciding what belongs on this bill — otherwise it can get left out.
-        const pendingSaves = pendingSaveRequestsRef.current.slice();
-        if (pendingSaves.length > 0) {
-            await Promise.allSettled(pendingSaves);
-        }
+        // Each save merges its server result into allSalesRef before its promise settles, so
+        // after this the local list is exactly what the server saved: no full refetch needed.
+        await waitForPendingSaves();
 
-        // Re-sync with the server rather than trusting the local `allSales` snapshot —
-        // this closure's `allSales` can still be stale relative to saves that just resolved.
-        let freshAllSales = allSales;
-        try {
-            const freshRes = await api.get(routes.sales);
-            freshAllSales = freshRes.data.data || freshRes.data.sales || freshRes.data || [];
-            updateState({ allSales: freshAllSales });
-        } catch (e) {
-            console.warn("Failed to refresh sales before printing, using local data:", e);
-        }
-
-        // Recompute the same selection the sidebar/table currently shows, against fresh data
-        const freshNewSales = freshAllSales.filter(s => s.id && s.bill_printed !== 'Y' && s.bill_printed !== 'N');
-        const freshUnprintedSales = freshAllSales.filter(s => s.bill_printed === 'N' || !s.bill_printed || s.bill_printed === '');
-        const freshPrintedSales = freshAllSales.filter(s => s.bill_printed === 'Y');
-
-        let salesData = freshNewSales;
-        if (selectedUnprintedCustomer) {
-            salesData = [...salesData, ...freshUnprintedSales.filter(s => s.customer_code === selectedUnprintedCustomer)];
-        } else if (selectedPrintedCustomer) {
-            if (selectedPrintedCustomer.includes('-')) {
-                const [cCode, bNo] = selectedPrintedCustomer.split('-');
-                salesData = [...salesData, ...freshPrintedSales.filter(s => s.customer_code === cCode && String(s.bill_no) === String(bNo))];
-            } else {
-                salesData = [...salesData, ...freshPrintedSales.filter(s => s.customer_code === selectedPrintedCustomer)];
-            }
-        }
-
-        const seenIds = new Set();
-        salesData = salesData.filter(s => {
-            if (!s.id || seenIds.has(s.id)) return false;
-            seenIds.add(s.id);
-            return true;
-        });
+        let salesData = getCurrentBillSales();
 
         if (!salesData.length) {
-            alert("මුද්‍රණය කිරීමට දත්ත නොමැත!");
+            alert(tr("මුද්‍රණය කිරීමට දත්ත නොමැත!"));
             return;
         }
 
@@ -2242,25 +2417,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const shouldCombine = state.isBulkPrintEnabled;
         let printData = salesData;
 
-        console.log('[handlePrintAndClear] salesData before combine, Kuliya check:', salesData.map(s => ({
-            id: s.id, item_name: s.item_name, weight: s.weight, packs: s.packs, Kuliya: s.Kuliya
-        })));
-
         if (shouldCombine) {
             printData = combineSalesForPrinting(salesData);
-            if (printData.length < salesData.length) {
-                console.log(`Combined ${salesData.length} records into ${printData.length} records for printing`);
-            }
         }
-
-        console.log('[handlePrintAndClear] printData after combine, Kuliya check:', printData.map(s => ({
-            id: s.id, item_name: s.item_name, weight: s.weight, packs: s.packs, Kuliya: s.Kuliya
-        })));
 
         // --- ZERO PRICE VALIDATION ---
         const hasZeroPrice = printData.some(s => parseFloat(s.price_per_kg) === 0);
         if (hasZeroPrice) {
-            alert("මිල 0 ලෙස ඇති අයිතම මුද්‍රණය කළ නොහැක.");
+            alert(tr("මිල 0 ලෙස ඇති අයිතම මුද්‍රණය කළ නොහැක."));
             return;
         }
 
@@ -2337,10 +2501,13 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             });
 
             if (printResponse.data.status !== "success") {
-                throw new Error("මුද්‍රණය අසාර්ථකයි");
+                throw new Error(tr("මුද්‍රණය අසාර්ථකයි"));
             }
 
-            let billNo = printResponse.data.bill_no
+            // The backend returns the number as `customer_bill_no`; missing it here used to
+            // trigger a full sales refetch before every print.
+            let billNo = printResponse.data.customer_bill_no
+                || printResponse.data.bill_no
                 || printResponse.data.data?.bill_no
                 || printResponse.data.sale?.bill_no
                 || printResponse.data.sales?.[0]?.bill_no
@@ -2368,37 +2535,33 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             }
             setLastPrintedBill(lastPrintedBillInfo);
 
-            // Update local state immediately (optimistic, no page reload). Uses a functional
-            // setState so this doesn't clobber any save that resolved into allSales meanwhile.
-            setState(prev => ({
-                ...prev,
-                allSales: prev.allSales.map(s =>
-                    idsToMark.includes(s.id)
-                        ? { ...s, bill_printed: "Y", bill_no: billNo }
-                        : s
-                ),
-                selectedPrintedCustomer: null,
-                selectedUnprintedCustomer: null,
-                isPrinting: false
-            }));
+            // Announce the bill total in Sinhala (x3) as it prints (starts its audio request
+            // in the background), then send the bill straight to the printer — nothing else
+            // stands between the server's bill number and the printout.
+            speakSinhalaBillTotal(billFinalTotal);
+            const printDone = printHtml(job.buildReceipt(billNo));
+
+            // Update local state immediately (no page reload), merged against the latest list
+            // so it doesn't clobber any save that resolved meanwhile.
+            const markedIds = new Set(idsToMark);
+            commitAllSales(prev => prev.map(s =>
+                markedIds.has(s.id) ? { ...s, bill_printed: "Y", bill_no: billNo } : s
+            ));
+            updateState({ selectedPrintedCustomer: null, selectedUnprintedCustomer: null, isPrinting: false });
 
             setPrintJob(null);
             handleClearForm(true);
 
-            // Announce the bill total in Sinhala (x3) as it prints
-            speakSinhalaBillTotal(billFinalTotal);
-            await printHtml(job.buildReceipt(billNo));
-
-            // Keep the cursor in the customer code field
+            // Keep the cursor in the customer code field — the screen is ready for the next
+            // bill without waiting for the printer to finish.
             refs.customer_code_input.current?.focus();
 
-            // Sync with the server in the background so the sidebars reflect the DB immediately
-            fetchSalesOnly();
-            fetchAllSalesRecords();
+            // Sync with the server in the background once the print has been handed off
+            printDone.then(() => fetchSalesOnly());
 
         } catch (error) {
             console.error("Printing error:", error);
-            setPrintJob(prev => (prev ? { ...prev, busy: false, error: 'මුද්‍රණය කිරීමේදී දෝෂයක් ඇති විය. / Printing failed, please try again.' } : prev));
+            setPrintJob(prev => (prev ? { ...prev, busy: false, error: tr("මුද්‍රණය කිරීමේදී දෝෂයක් ඇති විය. / Printing failed, please try again.") } : prev));
             updateState({ isPrinting: false });
         }
     };
@@ -2489,16 +2652,16 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             <div className="three-column-layout" style={{ opacity: isLoading ? 0.7 : 1, display: 'grid', gridTemplateColumns: '200px 1fr 200px', gap: '16px', padding: '10px', marginTop: '-149px' }}>
                 <div className="left-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto' }}>
                     {hasData ? (
-                        <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={(value) => updateState({ searchQueries: { ...searchQueries, printed: value } })} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={handleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={() => updateState({ isCashFilterActive: !state.isCashFilterActive })} />
+                        <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={handlePrintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={toggleCashFilter} />
                     ) : (
                         <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
                             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
                                 <h2 className="font-bold text-white mb-1 whitespace-nowrap text-center" style={{ fontSize: '14px' }}>
-                                    මුද්‍රණය කළ
+                                    {tr("මුද්‍රණය කළ")}
                                 </h2>
                             </div>
                             <div className="py-4">
-                                <p className="text-gray-700">මුද්‍රණය කළ ගනුදෙනු දත්ත නොමැත.</p>
+                                <p className="text-gray-700">{tr("මුද්‍රණය කළ ගනුදෙනු දත්ත නොමැත.")}</p>
                             </div>
                         </div>
                     )}
@@ -2520,11 +2683,11 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                     <div className="w-full flex justify-between items-center">
                                         <div style={{ position: 'relative', top: '-20px', display: 'flex', alignItems: 'center', flexWrap: 'nowrap', flexShrink: 0, zIndex: 20 }}>
                                             <div className="font-bold text-lg whitespace-nowrap" style={{ color: 'red', fontSize: '1.35rem' }}>
-                                                බිල් අං: {currentBillNo}
+                                                {tr("බිල් අං:")} {currentBillNo}
                                             </div>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginLeft: '100px' }}>
                                                 <div className="font-bold text-xl whitespace-nowrap" style={{ color: 'red', fontSize: '1.15rem' }}>
-                                                    මුළු විකුණුම්: Rs. {formatDecimal(totalSalesValue)}
+                                                    {tr("මුළු විකුණුම්: Rs.")} {formatDecimal(totalSalesValue)}
                                                 </div>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <input
@@ -2539,7 +2702,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                     </label>
                                                     {lastPrintedBill && (
                                                         <div className="font-bold text-xl whitespace-nowrap" style={{ color: '#4ade80', fontSize: '1.15rem', marginLeft: '15px' }}>
-                                                            අවසන් බිල් එකතුව: Rs. {formatDecimal(lastPrintedBill.total)} (#{lastPrintedBill.billNo})
+                                                            {tr("අවසන් බිල් එකතුව: Rs.")} {formatDecimal(lastPrintedBill.total)} (#{lastPrintedBill.billNo})
                                                         </div>
                                                     )}
                                                 </div>
@@ -2548,7 +2711,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         <div className="flex gap-10 items-center justify-start mt-4 mb-4 relative" style={{ minHeight: '150px' }}>
                                             {state.customerProfilePic && (
                                                 <div onClick={() => handleImageClick('customer')} className="cursor-pointer hover:scale-105 transition-transform" style={{ position: 'absolute', left: '805px', top: '100px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', zIndex: 10 }}>
-                                                    <span className="text-xs text-gray-400">ගැ</span>
+                                                    <span className="text-xs text-gray-400">{tr("ගැ")}</span>
                                                     <div style={{ width: '100px', height: '100px', backgroundColor: 'white', border: '5px solid #1ec139', borderRadius: '15px', overflow: 'hidden', boxShadow: '0 10px 20px rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                                                         <img src={state.customerProfilePic} alt="Customer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     </div>
@@ -2556,7 +2719,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                             )}
                                             {state.supplierProfilePic && (
                                                 <div onClick={() => handleImageClick('supplier')} className="cursor-pointer hover:scale-105 transition-transform" style={{ position: 'absolute', left: '940px', top: '100px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-                                                    <span className="text-xs text-gray-400">සැ</span>
+                                                    <span className="text-xs text-gray-400">{tr("සැ")}</span>
                                                     <div style={{ width: '100px', height: '100px', backgroundColor: 'white', border: '5px solid #3b82f6', borderRadius: '15px', overflow: 'hidden', boxShadow: '0 10px 20px rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                                                         <img src={state.supplierProfilePic} alt="Supplier Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                     </div>
@@ -2570,7 +2733,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         <div className="flex flex-col gap-2 w-full">
                                             <div className="flex-1 min-w-0" style={{ position: 'relative', top: '-50px' }}>
                                                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                    <input id="telephone_no" ref={refs.telephone_no} name="telephone_no" value={formData.telephone_no || ""} onChange={(e) => handleInputChange("telephone_no", e.target.value)} onKeyDown={(e) => handleKeyDown(e, "telephone_no")} type="tel" maxLength="10" pattern="\d*" placeholder="දුරකථන අංකය (10 ඉලක්කම්)" disabled={!!selectedPrintedCustomer} className="px-2 py-1 font-bold text-sm w-full border rounded text-black placeholder-gray-500" style={{ backgroundColor: selectedPrintedCustomer ? '#4a5568' : '#f6f6ff', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box', cursor: selectedPrintedCustomer ? 'not-allowed' : 'text', opacity: selectedPrintedCustomer ? 0.7 : 1, flex: 1 }} />
+                                                    <input id="telephone_no" ref={refs.telephone_no} name="telephone_no" value={formData.telephone_no || ""} onChange={(e) => handleInputChange("telephone_no", e.target.value)} onKeyDown={(e) => handleKeyDown(e, "telephone_no")} type="tel" maxLength="10" pattern="\d*" placeholder={tr("දුරකථන අංකය (10 ඉලක්කම්)")} disabled={!!selectedPrintedCustomer} className="px-2 py-1 font-bold text-sm w-full border rounded text-black placeholder-gray-500" style={{ backgroundColor: selectedPrintedCustomer ? '#4a5568' : '#f6f6ff', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box', cursor: selectedPrintedCustomer ? 'not-allowed' : 'text', opacity: selectedPrintedCustomer ? 0.7 : 1, flex: 1 }} />
                                                     {state.showSavePhoneButton && (
                                                         <button onClick={savePhoneNumber} style={{ backgroundColor: '#4CAF50', color: 'white', border: 'none', padding: '8px 16px', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem', whiteSpace: 'nowrap', height: '36px' }}>
                                                             Save
@@ -2579,14 +2742,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                 </div>
                                             </div>
                                             <div className="flex-1 min-w-0" style={{ marginTop: '-40px' }}>
-                                                <input id="customer_code_input" ref={refs.customer_code_input} name="customer_code" value={formData.customer_code || autoCustomerCode} onChange={(e) => handleInputChange("customer_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "customer_code_input")} type="text" placeholder="පාරිභෝගික කේතය" className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
+                                                <input id="customer_code_input" ref={refs.customer_code_input} name="customer_code" value={formData.customer_code || autoCustomerCode} onChange={(e) => handleInputChange("customer_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "customer_code_input")} type="text" placeholder={tr("පාරිභෝගික කේතය")} className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                             </div>
                                         </div>
                                         <div style={{ flex: '0 0 150px', minWidth: '120px', marginLeft: '-100px' }}>
-                                            <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder="පාරිභෝගිකයා තෝරන්න" isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
+                                            <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr("පාරිභෝගිකයා තෝරන්න")} isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
                                         </div>
                                         <div style={{ flex: '0 0 60px', minWidth: '120px' }}>
-                                            <input id="price_per_kg" ref={refs.price_per_kg} name="price_per_kg" type="text" value={formData.price_per_kg} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && handleInputChange('price_per_kg', e.target.value)} onKeyDown={(e) => handleKeyDown(e, "price_per_kg")} placeholder="එකවර මිල" className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
+                                            <input id="price_per_kg" ref={refs.price_per_kg} name="price_per_kg" type="text" value={formData.price_per_kg} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && handleInputChange('price_per_kg', e.target.value)} onKeyDown={(e) => handleKeyDown(e, "price_per_kg")} placeholder={tr("එකවර මිල")} className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                         </div>
                                         <div className="flex-1 min-w-0">
                                             <div className="rounded-lg border relative bg-white flex items-center justify-start pl-2 pt-2.5" style={{ flex: "0 0 100px", marginLeft: "5px", height: "36px" }}>
@@ -2598,7 +2761,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                                     <div className="w-full" style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", columnGap: "8px", alignItems: "end", marginTop: "8px" }}>
                                         <div style={{ gridColumnStart: 1, gridColumnEnd: 3 }}>
-                                            <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" placeholder="සැපයුම්කරු" className="px-2 py-1 uppercase font-bold text-xs border rounded bg-white text-black placeholder-gray-500 w-full" style={{ width: "150px", backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '44px', fontSize: '1.25rem', padding: '0 1rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
+                                            <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" placeholder={tr("සැපයුම්කරු")} className="px-2 py-1 uppercase font-bold text-xs border rounded bg-white text-black placeholder-gray-500 w-full" style={{ width: "150px", backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '44px', fontSize: '1.25rem', padding: '0 1rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                         </div>
                                         <div style={{ gridColumnStart: 5, gridColumnEnd: 7, marginLeft: "-120px", marginRight: "-2px", position: "relative", zIndex: 10000 }}>
                                             {(() => {
@@ -2628,7 +2791,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                         blurInputOnSelect={true}
                                                         inputValue={state.itemSearchInput}
                                                         options={currentFilteredOptions}
-                                                        placeholder="භාණ්ඩය"
+                                                        placeholder={tr("භාණ්ඩය")}
                                                         defaultMenuIsOpen={false}
                                                         value={formData.item_code ? { value: formData.item_code, label: `${formData.item_code} - ${formData.item_name}` } : null}
                                                         onInputChange={(value, meta) => { if (meta.action === "input-change") { updateState({ itemSearchInput: value.toUpperCase() }); } }}
@@ -2738,10 +2901,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                             })()}
                                         </div>
                                         {[
-                                            { id: 'weight', placeholder: "බර", fieldRef: refs.weight },
-                                            { id: 'price_per_kg_grid_item', placeholder: "මිල", fieldRef: refs.price_per_kg_grid_item },
-                                            { id: 'packs', placeholder: "අසුරුම්", fieldRef: refs.packs },
-                                            { id: 'kuliya', placeholder: "කුලිය", fieldRef: refs.kuliya, isReadOnly: false }
+                                            { id: 'weight', placeholder: tr("බර"), fieldRef: refs.weight },
+                                            { id: 'price_per_kg_grid_item', placeholder: tr("මිල"), fieldRef: refs.price_per_kg_grid_item },
+                                            { id: 'packs', placeholder: tr("අසුරුම්"), fieldRef: refs.packs },
+                                            { id: 'kuliya', placeholder: tr("කුලිය"), fieldRef: refs.kuliya, isReadOnly: false }
                                         ].map(({ id, placeholder, fieldRef, isReadOnly = false }) => (
                                             <div key={id} style={{
                                                 ...(id === 'weight' && { gridColumnStart: 8, gridColumnEnd: 9, marginLeft: "-70px", width: "100px" }),
@@ -2829,7 +2992,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                     <th className="px-2 py-2 border text-center" style={{ backgroundColor: '#f5fafb', color: '#000000', width: '40px' }}>
                                                         <input type="checkbox" checked={allDisplayedSelected} onChange={toggleSelectAllSales} disabled={displayedSales.length === 0} title="Select all" style={{ cursor: 'pointer' }} />
                                                     </th>
-                                                    {['Sup code', 'කේතය', 'අයිතමය', 'බර(kg)', 'මිල', 'අගය', 'මලු', 'Actions'].map((header, index) => (
+                                                    {['Sup code', tr("කේතය"), tr("අයිතමය"), tr("බර(kg)"), tr("මිල"), tr("අගය"), tr("මලු"), 'Actions'].map((header, index) => (
                                                         <th key={index} className="px-4 py-2 border" style={{ backgroundColor: '#f5fafb', color: '#000000' }}>{header}</th>
                                                     ))}
                                                 </tr>
@@ -2838,7 +3001,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                 {displayedSales.map((s, idx) => {
                                                     const isSelected = state.selectedSalesIds.includes(s.id);
                                                     return (
-                                                        <tr key={idx} tabIndex={0} className={`text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${isSelected ? 'bg-blue-900' : ''}`} onClick={() => handleEditClick(s)} onContextMenu={(e) => handleRightClick(e, s)} style={{ backgroundColor: isSelected ? '#1e40af' : 'transparent' }}>
+                                                        <tr key={idx} tabIndex={0} className={`text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 ${isSelected ? 'bg-blue-900' : ''}`} onClick={() => handleEditClick(s)} onContextMenu={(e) => handleRightClick(e, s)} style={{ backgroundColor: isSelected ? '#1e40af' : 'transparent', opacity: s._pending ? 0.6 : 1 }} title={s._pending ? 'Saving…' : undefined}>
                                                             <td className="px-2 py-2 border text-center" onClick={(e) => e.stopPropagation()}>
                                                                 <input type="checkbox" checked={isSelected} onChange={() => toggleSaleSelection(s.id)} onClick={(e) => e.stopPropagation()} style={{ cursor: 'pointer' }} />
                                                             </td>
@@ -2872,7 +3035,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         <div className="flex items-center justify-between mb-4" style={{ marginTop: "35px" }}>
                                             {displayedSales.length > 0 && (
                                                 <div className="text-2xl font-bold" style={{ color: 'red' }}>
-                                                    (විකුණුම්: Rs. {formatDecimal(salesTotal)} + මල්ලක අගය: Rs. {formatDecimal(packCostTotal)} + කුලිය: Rs. {formatDecimal(kuliyaTotal)} )
+                                                    {tr("(විකුණුම්: Rs.")} {formatDecimal(salesTotal)} {tr("+ මල්ලක අගය: Rs.")} {formatDecimal(packCostTotal)} {tr("+ කුලිය: Rs.")} {formatDecimal(kuliyaTotal)} )
                                                 </div>
                                             )}
                                         </div>
@@ -2997,96 +3160,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                             </td>
                                                         </tr>
                                                     ) : (
-                                                        sortedAllSalesRecords.map((sale, index) => (
-                                                            <tr
-                                                                key={sale.id || index}
-                                                                onClick={() => handleEditClick(sale)}
-                                                                style={{
-                                                                    borderBottom: "1px solid #2a2a3e",
-                                                                    cursor: "pointer",
-                                                                    backgroundColor:
-                                                                        editingSaleId === sale.id
-                                                                            ? "#1e3a5f"
-                                                                            : "transparent",
-                                                                    transition: "background-color 0.2s"
-                                                                }}
-                                                                onMouseEnter={(e) => {
-                                                                    if (editingSaleId !== sale.id) {
-                                                                        e.currentTarget.style.backgroundColor = "#252540";
-                                                                    }
-                                                                }}
-                                                                onMouseLeave={(e) => {
-                                                                    if (editingSaleId !== sale.id) {
-                                                                        e.currentTarget.style.backgroundColor = "transparent";
-                                                                    }
-                                                                }}
-                                                            >
-                                                                <td style={{ padding: "8px" }}>
-                                                                    {sale.bill_no || "-"}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px", fontWeight: "500" }}>
-                                                                    {sale.customer_code || "-"}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px" }}>
-                                                                    {sale.supplier_code || "-"}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px" }}>
-                                                                    {sale.item_code || "-"}
-                                                                </td>
-
-                                                                <td
-                                                                    style={{
-                                                                        padding: "8px",
-                                                                        maxWidth: "150px",
-                                                                        overflow: "hidden",
-                                                                        textOverflow: "ellipsis",
-                                                                        whiteSpace: "nowrap"
-                                                                    }}
-                                                                    title={sale.item_name}
-                                                                >
-                                                                    {sale.item_name || "-"}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
-                                                                    {formatDecimal(sale.weight)}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
-                                                                    {formatDecimal(sale.price_per_kg)}
-                                                                </td>
-
-                                                                <td style={{ padding: "8px", textAlign: "right" }}>
-                                                                    {sale.packs || "0"}
-                                                                </td>
-
-                                                                <td
-                                                                    style={{
-                                                                        padding: "8px",
-                                                                        textAlign: "right",
-                                                                        color:
-                                                                            sale.Kuliya > 0
-                                                                                ? "#ffd700"
-                                                                                : "#888"
-                                                                    }}
-                                                                >
-                                                                    {formatDecimal(sale.Kuliya || 0)}
-                                                                </td>
-
-                                                                <td
-                                                                    style={{
-                                                                        padding: "8px",
-                                                                        textAlign: "right",
-                                                                        fontWeight: "bold",
-                                                                        color: "#4ade80"
-                                                                    }}
-                                                                >
-                                                                    {formatDecimal(sale.total || 0)}
-                                                                </td>
-                                                            </tr>
-                                                        ))
+                                                        allSalesRecordRows
                                                     )}
                                                 </tbody>
                                             </table>
@@ -3111,12 +3185,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                                                 <span style={{ color: "#888", fontSize: "12px" }}>
                                                     Total Weight:{" "}
-                                                    {formatDecimal(
-                                                        allSalesRecords.reduce(
-                                                            (sum, s) => sum + (parseFloat(s.weight) || 0),
-                                                            0
-                                                        )
-                                                    )}{" "}
+                                                    {formatDecimal(allSalesRecordTotals.weight)}{" "}
                                                     kg
                                                 </span>
 
@@ -3128,12 +3197,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                     }}
                                                 >
                                                     Total Value: Rs.{" "}
-                                                    {formatDecimal(
-                                                        allSalesRecords.reduce(
-                                                            (sum, s) => sum + (parseFloat(s.total) || 0),
-                                                            0
-                                                        )
-                                                    )}
+                                                    {formatDecimal(allSalesRecordTotals.total)}
                                                 </span>
                                             </div>
                                         )}
@@ -3146,14 +3210,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                 <div className="right-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', gridColumnStart: 3, gridColumnEnd: 4 }}>
                     {hasData ? (
-                        <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={(value) => updateState({ searchQueries: { ...searchQueries, unprinted: value } })} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={handleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} />
+                        <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={handleUnprintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} />
                     ) : (
                         <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
                             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
-                                <h2 className="font-bold text-white mb-1 whitespace-nowrap text-center" style={{ fontSize: '14px' }}>මුද්‍රණය නොකළ</h2>
+                                <h2 className="font-bold text-white mb-1 whitespace-nowrap text-center" style={{ fontSize: '14px' }}>{tr("මුද්‍රණය නොකළ")}</h2>
                             </div>
                             <div className="py-4">
-                                <p className="text-gray-700">මුද්‍රණය නොකළ විකුණුම් කිසිවක් සොයාගත නොහැක</p>
+                                <p className="text-gray-700">{tr("මුද්‍රණය නොකළ විකුණුම් කිසිවක් සොයාගත නොහැක")}</p>
                             </div>
                         </div>
                     )}
@@ -3163,7 +3227,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             {printJob && (
                 <PrintPreviewDialog
                     html={printJob.previewHtml}
-                    title={`බිල මුද්‍රණය / Print bill — ${printJob.customerName}`}
+                    title={`${tr("බිල මුද්‍රණය / Print bill —")} ${printJob.customerName}`}
                     onPrint={executePrintJob}
                     onCancel={handleCancelPrintJob}
                     busy={printJob.busy}

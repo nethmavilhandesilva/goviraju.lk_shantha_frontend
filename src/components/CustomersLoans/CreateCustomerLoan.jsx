@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { customerLoanService } from '../../services/customerLoanService';
+import { tr } from '../../i18n';
 
 const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, onCancelEdit }) => {
     const [formData, setFormData] = useState({
@@ -114,19 +115,19 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
 
         switch (loan_type) {
             case 'old':
-                description = "වෙළෙන්දාගේ1 ලාද පරණ නය";
+                description = tr("වෙළෙන්දාගේ1 ලාද පරණ නය");
                 if (formData.settling_way === 'cheque') {
                     description = `Cheque payment from ${bank || 'bank'}`;
                 }
                 break;
             case 'today':
-                description = "වෙ12ළෙන්දාගේ අද දින නය ගැනීම";
+                description = tr("වෙ12ළෙන්දාගේ අද දින නය ගැනීම");
                 break;
             case 'ingoing':
-                description = "වෙනත් ලාභීම/ආදායම්";
+                description = tr("වෙනත් ලාභීම/ආදායම්");
                 break;
             case 'outgoing':
-                description = "වියදම්";
+                description = tr("වියදම්");
                 break;
             case 'grn_damage':
                 if (wasted_code) {
@@ -228,7 +229,7 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
                                 value="old" 
                                 checked={formData.loan_type === 'old'}
                                 onChange={handleChange}
-                            /> වෙළෙන්දාගේ ලාද පරණ නය
+                            /> {tr("වෙළෙන්දාගේ ලාද පරණ නය")}
                         </label>
                         <label className="me-3 text-white">
                             <input 
@@ -237,7 +238,7 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
                                 value="today" 
                                 checked={formData.loan_type === 'today'}
                                 onChange={handleChange}
-                            /> වෙළෙන්දාගේ අද දින නය ගැනීම
+                            /> {tr("වෙළෙන්දාගේ අද දින නය ගැනීම")}
                         </label>
                         <label className="me-3 text-white">
                             <input 
@@ -246,7 +247,7 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
                                 value="ingoing" 
                                 checked={formData.loan_type === 'ingoing'}
                                 onChange={handleChange}
-                            /> වෙනත් ලාභීම/ආදායම්
+                            /> {tr("වෙනත් ලාභීම/ආදායම්")}
                         </label>
                         <label className="me-3 text-white">
                             <input 
@@ -255,7 +256,7 @@ const CreateCustomerLoan = ({ customers, grnCodes, onLoanCreated, editingLoan, o
                                 value="outgoing" 
                                 checked={formData.loan_type === 'outgoing'}
                                 onChange={handleChange}
-                            /> වියදම්
+                            /> {tr("වියදම්")}
                         </label>
                         <label className="me-3 text-white">
                             <input 

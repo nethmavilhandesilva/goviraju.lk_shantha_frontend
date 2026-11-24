@@ -3,6 +3,7 @@ import api from "../../api";
 import { SHOP_NAME, SHOP_PHONE } from "../../config/shop";
 import "./LoginPage.css";
 import { APP_BASE } from "../../config/paths";
+import { tr } from '../../i18n';
 
 const LoginPage = () => {
   const [user_id, setUserId] = useState("");
@@ -86,44 +87,44 @@ const LoginPage = () => {
             <div className="lp-logo-badge" aria-hidden="true">🧺</div>
             <div>
               <h1 className="lp-shop-name">{SHOP_NAME}</h1>
-              <p className="lp-tagline">එළවළු හා පළතුරු තොග වෙළෙන්දෝ</p>
+              <p className="lp-tagline">{tr("එළවළු හා පළතුරු තොග වෙළෙන්දෝ")}</p>
             </div>
           </div>
 
-          <p className="lp-headline">තොග කළමනාකරණ පද්ධතිය<br />Vegetable &amp; Fruit Stock System</p>
-          <p className="lp-sub">GRN, විකුණුම්, ගොවි ණය සහ දෛනික වාර්තා — සියල්ල එකම තැනකින්.</p>
+          <p className="lp-headline">{tr("තොග කළමනාකරණ පද්ධතිය")}<br />Vegetable &amp; Fruit Stock System</p>
+          <p className="lp-sub">{tr("GRN, විකුණුම්, ගොවි ණය සහ දෛනික වාර්තා — සියල්ල එකම තැනකින්.")}</p>
 
           <div className="lp-stall" aria-hidden="true">
             <div className="lp-crate">
               <div className="lp-crate-items">🥕🥕🥕</div>
-              <div className="lp-crate-label">කැරට්</div>
+              <div className="lp-crate-label">{tr("කැරට්")}</div>
             </div>
             <div className="lp-crate">
               <div className="lp-crate-items">🍅🍅🍅</div>
-              <div className="lp-crate-label">තක්කාලි</div>
+              <div className="lp-crate-label">{tr("තක්කාලි")}</div>
             </div>
             <div className="lp-crate">
               <div className="lp-crate-items">🥬🥬🥬</div>
-              <div className="lp-crate-label">ගෝවා</div>
+              <div className="lp-crate-label">{tr("ගෝවා")}</div>
             </div>
             <div className="lp-crate">
               <div className="lp-crate-items">🍌🍌🍌</div>
-              <div className="lp-crate-label">කෙසෙල්</div>
+              <div className="lp-crate-label">{tr("කෙසෙල්")}</div>
             </div>
             <div className="lp-crate">
               <div className="lp-crate-items">🥔🥔🥔</div>
-              <div className="lp-crate-label">අර්තාපල්</div>
+              <div className="lp-crate-label">{tr("අර්තාපල්")}</div>
             </div>
             <div className="lp-crate">
               <div className="lp-crate-items">🍍🍍🍍</div>
-              <div className="lp-crate-label">අන්නාසි</div>
+              <div className="lp-crate-label">{tr("අන්නාසි")}</div>
             </div>
           </div>
 
           <div className="lp-stats">
-            <div className="lp-stat"><strong>📦</strong>තොග පාලනය</div>
-            <div className="lp-stat"><strong>⚖️</strong>බර හා මිල</div>
-            <div className="lp-stat"><strong>📊</strong>දෛනික වාර්තා</div>
+            <div className="lp-stat"><strong>📦</strong>{tr("තොග පාලනය")}</div>
+            <div className="lp-stat"><strong>⚖️</strong>{tr("බර හා මිල")}</div>
+            <div className="lp-stat"><strong>📊</strong>{tr("දෛනික වාර්තා")}</div>
           </div>
 
           <div className="lp-contact">
@@ -135,7 +136,7 @@ const LoginPage = () => {
         {/* Form side */}
         <div className="lp-form-side">
           <div className="lp-form-head">
-            <h2>පිවිසෙන්න</h2>
+            <h2>{tr("පිවිසෙන්න")}</h2>
             <p>Sign in to manage today&apos;s stock and sales</p>
           </div>
 
@@ -148,7 +149,7 @@ const LoginPage = () => {
 
           <form onSubmit={handleLogin}>
             <div className="lp-field">
-              <label className="lp-label" htmlFor="lp-user">පරිශීලක නාමය / User ID</label>
+              <label className="lp-label" htmlFor="lp-user">{tr("පරිශීලක නාමය / User ID")}</label>
               <div className="lp-input-wrap">
                 <span className="lp-input-icon" aria-hidden="true">👤</span>
                 <input
@@ -166,7 +167,7 @@ const LoginPage = () => {
             </div>
 
             <div className="lp-field">
-              <label className="lp-label" htmlFor="lp-pass">මුරපදය / Password</label>
+              <label className="lp-label" htmlFor="lp-pass">{tr("මුරපදය / Password")}</label>
               <div className="lp-input-wrap">
                 <span className="lp-input-icon" aria-hidden="true">🔒</span>
                 <input
@@ -191,7 +192,7 @@ const LoginPage = () => {
             </div>
 
             <div className="lp-field">
-              <label className="lp-label" htmlFor="lp-pass2">දෙවන මුරපදය / Second Password</label>
+              <label className="lp-label" htmlFor="lp-pass2">{tr("දෙවන මුරපදය / Second Password")}</label>
               <div className="lp-input-wrap">
                 <span className="lp-input-icon" aria-hidden="true">🔐</span>
                 <input
@@ -221,7 +222,7 @@ const LoginPage = () => {
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                 />
-                <span>මතක තබා ගන්න</span>
+                <span>{tr("මතක තබා ගන්න")}</span>
               </label>
               <a href={`${APP_BASE}/forgot-password`} className="lp-link">
                 Forgot password?
@@ -235,7 +236,7 @@ const LoginPage = () => {
                   Authenticating...
                 </>
               ) : (
-                "පිවිසෙන්න · Sign In →"
+                tr("පිවිසෙන්න · Sign In →")
               )}
             </button>
 

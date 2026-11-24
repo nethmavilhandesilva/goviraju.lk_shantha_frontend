@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import * as XLSX from 'xlsx';
 import api from '../../api';
 import { SHOP_NAME } from '../../config/shop';
+import { tr } from '../../i18n';
 
 const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     const printRef = useRef();
@@ -75,7 +76,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
         win.document.write(`
             <html>
             <head>
-                <title>වෙනස්කිරීම් වාර්තාව</title>
+                <title>${tr("වෙනස්කිරීම් වාර්තාව")}</title>
                 <style>
                     body { font-family: sans-serif; font-size: 12px; }
                     table { width:100%; border-collapse: collapse; }
@@ -100,8 +101,8 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     const handleExportExcel = () => {
         const excelData = [];
         excelData.push([
-            'විකුණුම්කරු', 'වර්ගය', 'බර', 'මිල', 'මලු', 'මුළු මුදල', 
-            'බිල්පත් අංකය', 'පාරිභෝගික කේතය', 'වර්ගය (type)', 'දිනය සහ වේලාව'
+            tr("විකුණුම්කරු"), tr("වර්ගය"), tr("බර"), tr("මිල"), tr("මලු"), tr("මුළු මුදල"), 
+            tr("බිල්පත් අංකය"), tr("පාරිභෝගික කේතය"), tr("වර්ගය (type)"), tr("දිනය සහ වේලාව")
         ]);
 
         if (entries.data && entries.data.length > 0) {
@@ -144,19 +145,19 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 boxShadow: '0 4px 8px rgba(0,0,0,0.1)'
             }}>
                 <h2 style={{ fontWeight: '700', margin: 0 }}>{companyName}</h2>
-                <h3 style={{ margin: 0 }}>📦 වෙනස්කිරීම් වාර්තාව</h3>
+                <h3 style={{ margin: 0 }}>{tr("📦 වෙනස්කිරීම් වාර්තාව")}</h3>
                 <p style={{ fontSize: '0.9rem', margin: 0 }}>{reportDate}</p>
             </div>
 
             {/* Filters */}
             {(filters.code || filters.start_date || filters.end_date) && (
                 <div className="meta-info" style={{ marginBottom:'15px', fontSize:'0.95rem' }}>
-                    {filters.code && <span><strong>කේතය:</strong> {filters.code}</span>}
+                    {filters.code && <span><strong>{tr("කේතය:")}</strong> {filters.code}</span>}
                     {(filters.start_date || filters.end_date) && (
                         <span className="ms-3">
-                            <strong>දිනයන්:</strong>
+                            <strong>{tr("දිනයන්:")}</strong>
                             {filters.start_date && ` ${filters.start_date}`}
-                            {filters.end_date && ` සිට ${filters.end_date} දක්වා`}
+                            {filters.end_date && ` ${tr("සිට")} ${filters.end_date} ${tr("දක්වා")}`}
                         </span>
                     )}
                 </div>
@@ -187,16 +188,16 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 <table className="table table-bordered table-striped table-sm text-center align-middle">
                     <thead className="table-dark">
                         <tr>
-                            <th>විකුණුම්කරු</th>
-                            <th>වර්ගය</th>
-                            <th>බර</th>
-                            <th>මිල</th>
-                            <th>මලු</th>
-                            <th>මුළු මුදල</th>
-                            <th>බිල්පත් අංකය</th>
-                            <th>පාරිභෝගික කේතය</th>
-                            <th>වර්ගය (type)</th>
-                            <th>දිනය සහ වේලාව</th>
+                            <th>{tr("විකුණුම්කරු")}</th>
+                            <th>{tr("වර්ගය")}</th>
+                            <th>{tr("බර")}</th>
+                            <th>{tr("මිල")}</th>
+                            <th>{tr("මලු")}</th>
+                            <th>{tr("මුළු මුදල")}</th>
+                            <th>{tr("බිල්පත් අංකය")}</th>
+                            <th>{tr("පාරිභෝගික කේතය")}</th>
+                            <th>{tr("වර්ගය (type)")}</th>
+                            <th>{tr("දිනය සහ වේලාව")}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -217,7 +218,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="10" className="text-center">සටහන් කිසිවක් සොයාගෙන නොමැත</td>
+                                <td colSpan="10" className="text-center">{tr("සටහන් කිසිවක් සොයාගෙන නොමැත")}</td>
                             </tr>
                         )}
                     </tbody>

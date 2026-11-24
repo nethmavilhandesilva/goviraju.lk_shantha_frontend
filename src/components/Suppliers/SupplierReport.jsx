@@ -5,6 +5,7 @@ import { SHOP_NAME, SHOP_PHONE } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
 import PrintPreviewDialog from '../PrintPreviewDialog';
+import { tr } from '../../i18n';
 
 // Surfaces the real backend error (Laravel validation errors, custom error/message
 // fields, etc.) instead of a hardcoded generic string, so failures are diagnosable
@@ -533,8 +534,14 @@ const SupplierReport = () => {
         if (!supplierCode || isPrintingOrUpdatingRef.current) return;
 
         try {
-            const supRes = await api.get(`/suppliers/search-by-code/${supplierCode}`);
-            setFarmerLoanTotal(await fetchFarmerLoanTotal(supplierCode));
+            const [supRes, loanTotal] = await Promise.all([
+                api.get(`/suppliers/search-by-code/${supplierCode}`),
+                fetchFarmerLoanTotal(supplierCode)
+            ]);
+            setFarmerLoanTotal(loanTotal);
+            // Keep the click cache current too
+            loanCacheRef.current.set(supplierCode, { data: loanTotal, at: Date.now() });
+            if (supRes.data) profileCacheRef.current.set(supplierCode, { data: supRes.data, at: Date.now() });
             if (supRes.data) {
                 setAdvanceAmount(parseFloat(supRes.data.advance_amount) || 0);
                 setProfilePic(supRes.data.profile_pic);
@@ -564,9 +571,12 @@ const SupplierReport = () => {
         try {
             if (isUnprintedBill) {
                 const response = await api.get(`/suppliers/${selectedSupplier}/unprinted-details`);
+                // Keep the click cache current too (key format matches billKey())
+                billCacheRef.current.set(`U|${selectedSupplier}|null`, { data: response.data, at: Date.now() });
                 if (activeBillKeyRef.current === requestKey) setSupplierDetails(response.data);
             } else if (selectedBillNo) {
                 const response = await api.get(`/suppliers/bill/${selectedBillNo}/details`);
+                billCacheRef.current.set(`P|${selectedSupplier}|${selectedBillNo}`, { data: response.data, at: Date.now() });
                 if (activeBillKeyRef.current === requestKey) setSupplierDetails(response.data);
             }
         } catch (error) {
@@ -624,11 +634,12 @@ const SupplierReport = () => {
 
         try {
             const response = await api.post('/suppliers/advance', advancePayload);
-            setAdvanceStatus({ type: 'success', text: `සාර්ථකයි! අත්තිකාරම් යාවත්කාලීන විය.` });
+            setAdvanceStatus({ type: 'success', text: `${tr("සාර්ථකයි! අත්තිකාරම් යාවත්කාලීන විය.")}` });
 
             // Immediately update the display advance amount
             setAdvanceAmount(parseFloat(response.data.data.advance_amount) || 0);
             setAdvancePayload({ ...advancePayload, advance_amount: '' });
+            invalidateSupplierCache(advancePayload.code || selectedSupplier);
 
             // Refresh data after update
             await fetchSummary();
@@ -637,7 +648,7 @@ const SupplierReport = () => {
             }
         } catch (error) {
             console.error("Advance Update Error:", error);
-            setAdvanceStatus({ type: 'error', text: 'යාවත්කාලීන කිරීම අසාර්ථක විය.' });
+            setAdvanceStatus({ type: 'error', text: tr("යාවත්කාලීන කිරීම අසාර්ථක විය.") });
         } finally {
             setAdvanceLoading(false);
             setTimeout(() => {
@@ -676,6 +687,8 @@ const SupplierReport = () => {
                 setNewFarmerCode('');
                 setNewCustomerCode('');
                 setApplyToAllSameItems(true);
+                // Records may have moved to another supplier's bill: drop all cached bills
+                billCacheRef.current.clear();
 
                 // Refresh current view
                 if (isUnprintedBill) {
@@ -714,10 +727,76 @@ const SupplierReport = () => {
         return filtered;
     }, [unprintedSearchTerm, summary.unprinted]);
 
+    // --- Bill data cache (makes clicking a bill instant) ---
+    // Bill details, supplier profile and farmer loan total are cached per bill/supplier.
+    // Hovering a bill in either side bar starts loading it, so by the time it is clicked the
+    // data is usually already here. A click shows cached data immediately; data older than
+    // BILL_FRESH_MS is shown at once but refreshed, and F4 stays blocked (isDetailsLoading)
+    // until the fresh details arrive, so a bill is never printed from stale rows.
+    const BILL_FRESH_MS = 3000;
+    const billCacheRef = useRef(new Map());     // 'U|code|null' / 'P|code|billNo' -> details rows
+    const profileCacheRef = useRef(new Map());  // supplier code -> /suppliers/search-by-code data
+    const loanCacheRef = useRef(new Map());     // supplier code -> farmer loan total
+
+    const billKey = (supplierCode, billNo, isUnprinted) => `${isUnprinted ? 'U' : 'P'}|${supplierCode}|${isUnprinted ? null : billNo}`;
+    const isFresh = (entry) => !!entry && entry.at !== undefined && Date.now() - entry.at < BILL_FRESH_MS;
+
+    // Fetch through a cache, sharing one in-flight request per key (hover + click don't double-load)
+    const fetchCached = (cache, key, fetcher) => {
+        const entry = cache.get(key) || {};
+        if (entry.inflight) return entry.inflight;
+        const inflight = fetcher().then(
+            data => { cache.set(key, { data, at: Date.now() }); return data; },
+            err => { cache.set(key, { data: entry.data, at: entry.at }); throw err; }
+        );
+        cache.set(key, { ...entry, inflight });
+        return inflight;
+    };
+
+    const fetchBillDetails = (supplierCode, billNo, isUnprinted) => fetchCached(billCacheRef.current, billKey(supplierCode, billNo, isUnprinted), () =>
+        api.get(isUnprinted ? `/suppliers/${supplierCode}/unprinted-details` : `/suppliers/bill/${billNo}/details`)
+            .then(res => (Array.isArray(res.data) ? res.data : (res.data?.data || []))));
+    const fetchProfileCached = (supplierCode) => fetchCached(profileCacheRef.current, supplierCode, () =>
+        api.get(`/suppliers/search-by-code/${supplierCode}`).then(res => res.data || null));
+    const fetchLoanCached = (supplierCode) => fetchCached(loanCacheRef.current, supplierCode, () => fetchFarmerLoanTotal(supplierCode));
+
+    // Start loading a bill before it is clicked (side bar hover/focus)
+    const prefetchBill = (supplierCode, billNo, isUnprinted) => {
+        if (!supplierCode) return;
+        const swallow = () => { };
+        if (!isFresh(billCacheRef.current.get(billKey(supplierCode, billNo, isUnprinted)))) fetchBillDetails(supplierCode, billNo, isUnprinted).catch(swallow);
+        if (!isFresh(profileCacheRef.current.get(supplierCode))) fetchProfileCached(supplierCode).catch(swallow);
+        if (!isFresh(loanCacheRef.current.get(supplierCode))) fetchLoanCached(supplierCode).catch(swallow);
+    };
+
+    // Drop cached data after anything changes a supplier's bills, profile or loans
+    const invalidateSupplierCache = (supplierCode) => {
+        if (!supplierCode) return;
+        for (const key of [...billCacheRef.current.keys()]) {
+            if (key.split('|')[1] === supplierCode) billCacheRef.current.delete(key);
+        }
+        profileCacheRef.current.delete(supplierCode);
+        loanCacheRef.current.delete(supplierCode);
+    };
+
+    const applyProfile = (supplierCode, profile) => {
+        if (!profile) return;
+        setAdvanceAmount(parseFloat(profile.advance_amount) || 0);
+        setProfilePic(profile.profile_pic);
+        // 🚀 MATCHING & FETCHING: This gets the phone from the DB record
+        setPhoneNo(profile.telephone_no || '');
+        setSupplierDocs({
+            title: profile.name || supplierCode,
+            profile: profile.profile_pic,
+            nic_front: profile.nic_front,
+            nic_back: profile.nic_back
+        });
+    };
+
     // --- Shared loader for both side bars ---
-    // Details and supplier profile are fetched independently: the details table is
-    // filled as soon as its own request returns, and a failed profile lookup (e.g. a
-    // supplier code missing from the suppliers table) no longer discards the details.
+    // Details, supplier profile and loan total load independently: the details table is
+    // filled as soon as its own data is available, and a failed profile lookup (e.g. a
+    // supplier code missing from the suppliers table) never discards the details.
     const loadBill = async (supplierCode, billNo, isUnprinted) => {
         const requestKey = `${isUnprinted ? 'U' : 'P'}|${supplierCode}|${billNo}`;
         activeBillKeyRef.current = requestKey;
@@ -726,54 +805,41 @@ const SupplierReport = () => {
         // Pause auto-refresh while loading new data
         isPrintingOrUpdatingRef.current = true;
 
+        const cachedDetails = billCacheRef.current.get(billKey(supplierCode, billNo, isUnprinted));
+        const cachedProfile = profileCacheRef.current.get(supplierCode);
+        const cachedLoan = loanCacheRef.current.get(supplierCode);
+        const detailsFresh = isFresh(cachedDetails);
+
         setSelectedSupplier(supplierCode);
         setSelectedBillNo(billNo);
         setIsUnprintedBill(isUnprinted);
-        setSupplierDetails([]);
+        setSupplierDetails(cachedDetails?.data || []);
         setSelectedTransactionIds([]); // Ticks belong to the previous bill's rows
         setSelectionCriteria(null);
         setAdvanceAmount(0);
-        setFarmerLoanTotal(0);
+        setFarmerLoanTotal(cachedLoan?.data || 0);
         setProfilePic(null);
         setPhoneNo(''); // Reset before fetch
         setIsPhoneManuallyChanged(false); // 🔄 RESET manual change flag for new bill
         setPayingAmount(''); // Reset paying amount
         setAdvancePayload({ code: supplierCode, advance_amount: '' });
-        setIsDetailsLoading(true);
+        if (cachedProfile?.data) applyProfile(supplierCode, cachedProfile.data);
+        setIsDetailsLoading(!detailsFresh);
 
-        const detailsUrl = isUnprinted
-            ? `/suppliers/${supplierCode}/unprinted-details`
-            : `/suppliers/bill/${billNo}/details`;
-
-        const detailsPromise = api.get(detailsUrl)
-            .then(res => {
-                if (isStale()) return;
-                setSupplierDetails(Array.isArray(res.data) ? res.data : (res.data?.data || []));
-            })
+        const detailsPromise = detailsFresh ? Promise.resolve() : fetchBillDetails(supplierCode, billNo, isUnprinted)
+            .then(rows => { if (!isStale()) setSupplierDetails(rows); })
             .catch(error => console.error(`❌ Error fetching ${isUnprinted ? 'unprinted' : 'printed'} details:`, error.message, error.response?.data))
             .finally(() => {
                 if (!isStale()) setIsDetailsLoading(false);
             });
 
-        const profilePromise = api.get(`/suppliers/search-by-code/${supplierCode}`)
-            .then(supRes => {
-                if (isStale() || !supRes.data) return;
-                setAdvanceAmount(parseFloat(supRes.data.advance_amount) || 0);
-                setProfilePic(supRes.data.profile_pic);
-                // 🚀 MATCHING & FETCHING: This gets the phone from the DB record
-                setPhoneNo(supRes.data.telephone_no || '');
-
-                setSupplierDocs({
-                    title: supRes.data.name || supplierCode,
-                    profile: supRes.data.profile_pic,
-                    nic_front: supRes.data.nic_front,
-                    nic_back: supRes.data.nic_back
-                });
-            })
+        const profilePromise = isFresh(cachedProfile) ? Promise.resolve() : fetchProfileCached(supplierCode)
+            .then(profile => { if (!isStale()) applyProfile(supplierCode, profile); })
             .catch(error => console.error(`❌ Error fetching supplier profile:`, error.message));
 
-        const loanPromise = fetchFarmerLoanTotal(supplierCode)
-            .then(total => { if (!isStale()) setFarmerLoanTotal(total); });
+        const loanPromise = isFresh(cachedLoan) ? Promise.resolve() : fetchLoanCached(supplierCode)
+            .then(total => { if (!isStale()) setFarmerLoanTotal(total); })
+            .catch(() => { });
 
         await Promise.allSettled([detailsPromise, profilePromise, loanPromise]);
         setTimeout(() => {
@@ -823,6 +889,7 @@ const SupplierReport = () => {
                 });
                 setPhoneStatus('✅ Saved');
                 setTimeout(() => setPhoneStatus(''), 2000);
+                profileCacheRef.current.delete(selectedSupplier);
 
                 // Refresh supplier profile after update
                 await fetchSupplierProfile(selectedSupplier);
@@ -956,6 +1023,8 @@ const SupplierReport = () => {
             const response = await api.put(`/sales/bulk-update-supplier`, payload);
 
             if (response.status === 200) {
+                // Records may have moved to another supplier's bill: drop all cached bills
+                billCacheRef.current.clear();
                 // Clear selection
                 setSelectedTransactionIds([]);
                 setSelectionCriteria(null);
@@ -1017,12 +1086,10 @@ const SupplierReport = () => {
 
                 // Clear the input
                 setPayingAmount('');
+                invalidateSupplierCache(selectedSupplier);
 
-                // Small delay to ensure the loan is saved before printing
-                setTimeout(() => {
-                    // Trigger the print function
-                    handlePrint();
-                }, 300);
+                // The loan is already saved (awaited above): open the print window right away
+                handlePrint();
 
             } catch (error) {
                 console.error("Loan Update Error:", error);
@@ -1208,25 +1275,25 @@ const SupplierReport = () => {
             ${pageNumber === 1 ? `
             <div class="header">
                 <div class="shop-name">${SHOP_NAME}</div>
-                <div class="shop-address">දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය</div>
-                <div class="shop-phone">දුරකථන: ${SHOP_PHONE}</div>
+                <div class="shop-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
+                <div class="shop-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
             </div>
             
             <div class="info-row" style="display: flex; flex-wrap: nowrap; gap: 3.3mm; white-space: nowrap;">
-                <div>ගොවියා: ${(selectedSupplier || '').toUpperCase()}</div>
-                <div>අං: ${currentBillNo || ''}</div>
-                <div>දිනය: ${date}</div>
+                <div>${tr("ගොවියා:")} ${(selectedSupplier || '').toUpperCase()}</div>
+                <div>${tr("අං:")} ${currentBillNo || ''}</div>
+                <div>${tr("දිනය:")} ${date}</div>
                 <div>${time}</div>
             </div>
             ` : `
             <div class="header-continued">
-                <div class="continued-label">(පිටුව ${pageNumber} / ${itemPages.length} - කරුණාකර දිගටම කියවන්න)</div>
+                <div class="continued-label">${tr("(පිටුව")} ${pageNumber} / ${itemPages.length} ${tr("- කරුණාකර දිගටම කියවන්න)")}</div>
             </div>
             `}
 
             ${itemPages.length > 1 ? `
             <div style="margin-bottom: 1.3mm; font-size: ${styles.tinyFontSize}; text-align: center; font-weight: bold;">
-                පිටුව ${pageNumber} / ${itemPages.length}
+                ${tr("පිටුව")} ${pageNumber} / ${itemPages.length}
             </div>
             ` : ''}
 
@@ -1241,12 +1308,12 @@ const SupplierReport = () => {
                 </colgroup>
                 <thead>
                     <tr>
-                        <th style="text-align: left; font-size: ${styles.tableHeaderFontSize};">වර්ගය</th>
-                        <th style="font-size: ${styles.tableHeaderFontSize};">මලු</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">බර</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">මිල</th>
-                        <th style="text-align: center; font-size: ${styles.tableHeaderFontSize};">ගනු</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">එකතුව</th>
+                        <th style="text-align: left; font-size: ${styles.tableHeaderFontSize};">${tr("වර්ගය")}</th>
+                        <th style="font-size: ${styles.tableHeaderFontSize};">${tr("මලු")}</th>
+                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("බර")}</th>
+                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("මිල")}</th>
+                        <th style="text-align: center; font-size: ${styles.tableHeaderFontSize};">${tr("ගනු")}</th>
+                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("එකතුව")}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1263,7 +1330,7 @@ const SupplierReport = () => {
                 </tbody>
                 <tfoot>
                     <tr style="background: #f0f0f0;">
-                        <td colspan="2" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">මෙම පිටුවේ එකතුව</td>
+                        <td colspan="2" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">${tr("මෙම පිටුවේ එකතුව")}</td>
                         <td class="text-right" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">  </td>
                         <td style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">  </td>
                         <td class="text-center" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">${pageTotalPacks}</td>
@@ -1274,24 +1341,24 @@ const SupplierReport = () => {
 
             ${isLastPage ? `
             <div class="totals-section">
-                <div class="total-row"><span>මුළු එකතුව:</span><span>රු. ${formatNumber(grandTotalSales)}</span></div>
-                <div class="total-row"><span>මලු වියදම:</span><span>රු. ${formatNumber(grandTotalPackCost)}</span></div>
-                <div class="total-row"><span>අත්තිකාරම්:</span><span style="color: red !important;">රු. -${formatNumber(grandAdvanceAmount)}</span></div>
-                ${grandPaidAmount > 0 ? `<div class="total-row"><span>ගෙවූ මුදල:</span><span>රු. -${formatNumber(grandPaidAmount)}</span></div>` : ''}
+                <div class="total-row"><span>${tr("මුළු එකතුව:")}</span><span>${tr("රු.")} ${formatNumber(grandTotalSales)}</span></div>
+                <div class="total-row"><span>${tr("මලු වියදම:")}</span><span>${tr("රු.")} ${formatNumber(grandTotalPackCost)}</span></div>
+                <div class="total-row"><span>${tr("අත්තිකාරම්:")}</span><span style="color: red !important;">${tr("රු. -")}${formatNumber(grandAdvanceAmount)}</span></div>
+                ${grandPaidAmount > 0 ? `<div class="total-row"><span>${tr("ගෙවූ මුදල:")}</span><span>${tr("රු. -")}${formatNumber(grandPaidAmount)}</span></div>` : ''}
                 <div class="net-total">
-                    <span>ගෙවිය යුතු මුදල:</span>
-                    <span>රු. ${formatNumber(grandNetPayable)}</span>
+                    <span>${tr("ගෙවිය යුතු මුදල:")}</span>
+                    <span>${tr("රු.")} ${formatNumber(grandNetPayable)}</span>
                 </div>
-                ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>පෙර ණය:</span><span>රු. ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
+                ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>${tr("පෙර ණය:")}</span><span>${tr("රු.")} ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
             </div>
             
             <div class="footer">
-                *** ස්තුතියි! නැවත පැමිණෙන්න ***
+                ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}
                 <div style="margin-top: 1mm; font-size: ${styles.tinyFontSize};">${date} | ${time}</div>
             </div>
             ` : `
             <div class="footer" style="margin-top: 2.6mm; text-align: center; font-size: ${styles.smallFontSize}; border-top: 0.3mm dashed #000; padding-top: 1.6mm;">
-                *** කරුණාකර පහත පිටුවට හැරෙන්න ***
+                ${tr("*** කරුණාකර පහත පිටුවට හැරෙන්න ***")}
             </div>
             `}
         </div>
@@ -1305,23 +1372,23 @@ const SupplierReport = () => {
         <div class="bill-border">
             <div class="header">
                 <div class="shop-name">${SHOP_NAME}</div>
-                <div class="shop-address">දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය</div>
-                <div class="shop-phone">දුරකථන: ${SHOP_PHONE}</div>
+                <div class="shop-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
+                <div class="shop-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
             </div>
             
             <div class="info-row">
-                <div>කේතය: ${(selectedSupplier || '').toUpperCase()}</div>
-                <div>අංකය: ${currentBillNo || ''}</div>
-                <div>දිනය: ${date}</div>
-                <div>වේලාව: ${time}</div>
+                <div>${tr("කේතය:")} ${(selectedSupplier || '').toUpperCase()}</div>
+                <div>${tr("අංකය:")} ${currentBillNo || ''}</div>
+                <div>${tr("දිනය:")} ${date}</div>
+                <div>${tr("වේලාව:")} ${time}</div>
             </div>
             
             <div style="text-align: center; padding: 6.5mm; font-size: ${styles.headerFontSize}; font-weight: bold;">
-                අයිතම නොමැත
+                ${tr("අයිතම නොමැත")}
             </div>
             
             <div class="footer">
-                *** ස්තුතියි! නැවත පැමිණෙන්න ***
+                ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}
                 <div style="margin-top: 1mm; font-size: ${styles.tinyFontSize};">${date} | ${time}</div>
             </div>
         </div>
@@ -1588,15 +1655,15 @@ const SupplierReport = () => {
         <div style="font-size:24px;">${SHOP_NAME}</div>
         <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin:12px 0;">
             <span style="border:2.5px solid #000; padding:5px 12px; font-size:22px;">F2-1</span>
-            <div style="font-size:18px;">ගොවියා: <span style="border:2.5px solid #000; padding:5px 10px; font-size:22px;">${selectedSupplier}</span></div>
+            <div style="font-size:18px;">${tr("ගොවියා:")} <span style="border:2.5px solid #000; padding:5px 10px; font-size:22px;">${selectedSupplier}</span></div>
         </div>
-      <div style="font-size:16px; white-space: nowrap;">විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල</div>
+      <div style="font-size:16px; white-space: nowrap;">${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}</div>
     </div>
     <div style="font-size:19px; margin-top:10px; padding:0 5px;">
-        <div style="font-weight: bold;">දුර:${mobile}</div>
+        <div style="font-weight: bold;">${tr("දුර:")}${mobile}</div>
         <div style="display:flex; justify-content:space-between; margin-top:3px;">
-            <span>බිල් අංකය:${currentBillNo}</span>
-            <span>දිනය:${date}</span>
+            <span>${tr("බිල් අංකය:")}${currentBillNo}</span>
+            <span>${tr("දිනය:")}${date}</span>
         </div>
     </div>
     <hr style="border:none; border-top:2.5px solid #000; margin:10px 0;">
@@ -1604,10 +1671,10 @@ const SupplierReport = () => {
         ${colGroups}
         <thead>
             <tr style="border-bottom:2.5px solid #000; font-weight:bold;">
-                <th style="text-align:left; padding-bottom:8px; font-size:${fontSizeHeader};">වර්ගය<br>මලු</th>
-                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -50px; top: 24px;"> කිලෝ </th>
-                 <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -45px; top: 24px;">මිල</th>
-                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader};">කේතය<br>අගය</th>
+                <th style="text-align:left; padding-bottom:8px; font-size:${fontSizeHeader};">${tr("වර්ගය")}<br>${tr("මලු")}</th>
+                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -50px; top: 24px;"> ${tr("කිලෝ")} </th>
+                 <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -45px; top: 24px;">${tr("මිල")}</th>
+                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader};">${tr("කේතය")}<br>${tr("අගය")}</th>
               </tr>
         </thead>
         <tbody>${detailedItemsHtml}</tbody>
@@ -1621,23 +1688,23 @@ const SupplierReport = () => {
 
     <table style="width:100%; margin-top:20px; font-weight:bold; font-size:22px; padding:0 5px;">
          <tr>
-          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">මෙම බිලට මුළු අගය:</td>
+          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr("මෙම බිලට මුළු අගය:")}</td>
           <td style="text-align:right;"><span style="border-bottom:2px solid #000; font-size:${fontSizeTotal}; padding:5px 10px;">${(totalsupplierSales.toFixed(2))}</span></td>
          </tr>
         <tr>
-          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">මලු වියදම:</td>
+          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr("මලු වියදම:")}</td>
           <td style="text-align:right;"><span style="font-size:${fontSizeTotal}; padding:5px 10px;">${totalCustomerPackCost.toFixed(2)}</span></td>
         </tr>
         
         ${paidAmountValue > 0 ? `
         <tr style="font-size:18px;">
-            <td style="font-size:15px; padding-top:10px;">ගෙවූ මුදල (Paid):</td>
+            <td style="font-size:15px; padding-top:10px;">${tr("ගෙවූ මුදල (Paid):")}</td>
             <td style="text-align:right; padding-top:10px; color:#000;">
                 - ${paidAmountValue.toFixed(2)}
               </td>
           </tr>
         <tr style="font-size:18px;">
-            <td style="font-size:15px; padding-top:5px;">ඉතිරි මුදල (Remaining):</td>
+            <td style="font-size:15px; padding-top:5px;">${tr("ඉතිරි මුදල (Remaining):")}</td>
             <td style="text-align:right; padding-top:5px; color:#000;">
                 ${remainingAfterPayment.toFixed(2)}
               </td>
@@ -1646,14 +1713,14 @@ const SupplierReport = () => {
         ` : ''}
 
         <tr style="font-size:18px;">
-          <td style="font-size:15px; padding-top:5px;">අත්තිකාරම්</td>
+          <td style="font-size:15px; padding-top:5px;">${tr("අත්තිකාරම්")}</td>
           <td style="text-align:right; padding-top:5px; color:#000;">
             - ${advanceAmount.toFixed(2)}
            </td>
           </tr>
 
         <tr style="font-weight:900;">
-          <td style="font-size:18px; padding-top:10px;">ශුද්ධ ඉතිරි ශේෂය:</td>
+          <td style="font-size:18px; padding-top:10px;">${tr("ශුද්ධ ඉතිරි ශේෂය:")}</td>
           <td style="text-align:right; padding-top:10px;">
             <span style="color:#000; font-size:${fontSizeTotal}; border-bottom:5px double #000; border-top:2px solid #000;">
               ${netPayable.toFixed(2)}
@@ -1662,7 +1729,7 @@ const SupplierReport = () => {
         </tr>
         ${farmerLoanTotal !== 0 ? `
         <tr>
-          <td style="font-size:18px; padding-top:10px;">පෙර ණය:</td>
+          <td style="font-size:18px; padding-top:10px;">${tr("පෙර ණය:")}</td>
           <td style="text-align:right; font-size:20px; padding-top:10px;">
             Rs. ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </td>
@@ -1788,27 +1855,33 @@ const SupplierReport = () => {
             }
         }
 
-        await printHtml(job.buildDocument(finalBillNo));
+        // Straight to the printer
+        printHtml(job.buildDocument(finalBillNo));
 
         if (!job.isUnprinted && job.phoneNo) {
-            // Reprint of an already printed bill: resend the SMS.
-            // The backend skips it when no SMS credentials are configured.
-            try {
-                await api.post('/suppliers/resend-sms', {
-                    bill_no: job.billNo,
-                    telephone_no: job.phoneNo,
-                    supplier_code: job.supplierCode,
-                    transaction_ids: job.transactionIds,
-                    advance_amount: job.advanceAmount,
-                    is_reprint: true
-                });
-            } catch (err) {
-                console.error('SMS Resend Error:', err);
-            }
+            // Reprint of an already printed bill: resend the SMS in the background — the
+            // screen doesn't wait for it. The backend skips it when no SMS credentials are configured.
+            api.post('/suppliers/resend-sms', {
+                bill_no: job.billNo,
+                telephone_no: job.phoneNo,
+                supplier_code: job.supplierCode,
+                transaction_ids: job.transactionIds,
+                advance_amount: job.advanceAmount,
+                is_reprint: true
+            }).catch(err => console.error('SMS Resend Error:', err));
         }
 
-        // Reload so both sections show the bill where it now belongs
-        window.location.reload();
+        // Ready for the next bill at once (this used to reload the whole page). The bill moves to
+        // the printed list via a summary refresh; its cached data is dropped since it changed.
+        invalidateSupplierCache(job.supplierCode);
+        setPrintJob(null);
+        setShowBillPreview(false);
+        setPayingAmount('');
+        setPhoneNo('');
+        setSelectedTransactionIds([]);
+        setSelectionCriteria(null);
+        isPrintingOrUpdatingRef.current = false;
+        resetDetails();
     };
 
     // --- Keyboard event listener ---
@@ -1847,7 +1920,7 @@ const SupplierReport = () => {
                 >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', backgroundColor: '#343a40' }}>
                         <span style={{ color: 'white', fontWeight: 'bold', fontSize: '14px' }}>
-                            බිල් පෙරදසුන (F2) — #{selectedBillNo || 'N/A'}
+                            {tr("බිල් පෙරදසුන (F2) — #")}{selectedBillNo || 'N/A'}
                         </span>
                         <button
                             onClick={onClose}
@@ -1896,7 +1969,7 @@ const SupplierReport = () => {
                     {/* Header Area */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', borderBottom: '1px solid #374151', paddingBottom: '15px' }}>
                         <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: 'white', margin: 0 }}>
-                            {supplierDocs.title} - ලේඛන පරීක්ෂාව
+                            {supplierDocs.title} {tr("- ලේඛන පරීක්ෂාව")}
                         </h2>
                         <button
                             onClick={onClose}
@@ -1908,7 +1981,7 @@ const SupplierReport = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr 1.5fr', gap: '20px', overflowY: 'auto', padding: '5px' }}>
                         {/* Profile Picture */}
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <span style={{ color: '#60a5fa', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>ප්‍රධාන රූපය</span>
+                            <span style={{ color: '#60a5fa', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>{tr("ප්‍රධාන රූපය")}</span>
                             <div style={{ width: '100%', borderRadius: '12px', overflow: 'hidden', border: '2px solid #3b82f6', backgroundColor: '#111827', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}>
                                 <img src={formatUrl(supplierDocs.profile)} style={{ width: '100%', height: 'auto', display: 'block' }} alt="Profile" />
                             </div>
@@ -1916,24 +1989,24 @@ const SupplierReport = () => {
 
                         {/* NIC Front */}
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <span style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>NIC ඉදිරිපස</span>
+                            <span style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>{tr("NIC ඉදිරිපස")}</span>
                             <div style={{ width: '100%', borderRadius: '12px', overflow: 'hidden', border: '2px solid #4b5563', backgroundColor: '#111827', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}>
                                 {supplierDocs.nic_front ? (
                                     <img src={formatUrl(supplierDocs.nic_front)} style={{ width: '100%', height: 'auto', maxHeight: '500px', display: 'block', objectFit: 'contain' }} alt="NIC Front" />
                                 ) : (
-                                    <div style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280' }}>ඡායාරූපයක් නොමැත</div>
+                                    <div style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280' }}>{tr("ඡායාරූපයක් නොමැත")}</div>
                                 )}
                             </div>
                         </div>
 
                         {/* NIC Back */}
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                            <span style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>NIC පසුපස</span>
+                            <span style={{ color: '#9ca3af', fontSize: '12px', fontWeight: 'bold', marginBottom: '8px', textTransform: 'uppercase' }}>{tr("NIC පසුපස")}</span>
                             <div style={{ width: '100%', borderRadius: '12px', overflow: 'hidden', border: '2px solid #4b5563', backgroundColor: '#111827', boxShadow: '0 4px 6px rgba(0,0,0,0.3)' }}>
                                 {supplierDocs.nic_back ? (
                                     <img src={formatUrl(supplierDocs.nic_back)} style={{ width: '100%', height: 'auto', maxHeight: '500px', display: 'block', objectFit: 'contain' }} alt="NIC Back" />
                                 ) : (
-                                    <div style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280' }}>ඡායාරූපයක් නොමැත</div>
+                                    <div style={{ height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280' }}>{tr("ඡායාරූපයක් නොමැත")}</div>
                                 )}
                             </div>
                         </div>
@@ -1961,11 +2034,11 @@ const SupplierReport = () => {
         return (
             <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 2000 }}>
                 <div style={{ backgroundColor: 'white', padding: '30px', borderRadius: '8px', width: '400px', boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
-                    <h3 style={{ marginTop: 0, color: '#091d3d', borderBottom: '2px solid #007bff', paddingBottom: '10px' }}>ගනුදෙනුව වෙනස් කරන්න</h3>
+                    <h3 style={{ marginTop: 0, color: '#091d3d', borderBottom: '2px solid #007bff', paddingBottom: '10px' }}>{tr("ගනුදෙනුව වෙනස් කරන්න")}</h3>
 
                     <div style={{ margin: '15px 0', fontSize: '0.9rem', color: '#666', backgroundColor: '#f8f9fa', padding: '10px', borderRadius: '4px' }}>
-                        <p style={{ margin: '2px 0' }}><strong>බිල් අං:</strong> {editingRecord.bill_no || selectedBillNo}</p>
-                        <p style={{ margin: '2px 0' }}><strong>අයිතමය:</strong> {editingRecord.item_name} | {editingRecord.weight} kg</p>
+                        <p style={{ margin: '2px 0' }}><strong>{tr("බිල් අං:")}</strong> {editingRecord.bill_no || selectedBillNo}</p>
+                        <p style={{ margin: '2px 0' }}><strong>{tr("අයිතමය:")}</strong> {editingRecord.item_name} | {editingRecord.weight} kg</p>
                     </div>
 
                     {/* 🚀 BULK CHECKBOX */}
@@ -1978,14 +2051,14 @@ const SupplierReport = () => {
                                     onChange={(e) => setApplyToAllSameItems(e.target.checked)}
                                     style={{ width: '18px', height: '18px' }}
                                 />
-                                සියලුම "{editingRecord.item_name}" ({sameItemCount}) වෙනස් කරන්න
+                                {tr("සියලුම \"")}{editingRecord.item_name}" ({sameItemCount}{tr(") වෙනස් කරන්න")}
                             </label>
                         </div>
                     )}
 
                     {/* Supplier Code Input */}
                     <div style={{ marginTop: '15px' }}>
-                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', color: '#555' }}>නව ගොවි කේතය (Supplier - Optional):</label>
+                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', color: '#555' }}>{tr("නව ගොවි කේතය (Supplier - Optional):")}</label>
                         <input
                             type="text"
                             placeholder={editingRecord.supplier_code} // Show current code as placeholder
@@ -1998,7 +2071,7 @@ const SupplierReport = () => {
 
                     {/* Customer Code Input */}
                     <div style={{ marginTop: '15px' }}>
-                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', color: '#555' }}>නව ගැනුම්කරු (Customer - Optional):</label>
+                        <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', color: '#555' }}>{tr("නව ගැනුම්කරු (Customer - Optional):")}</label>
                         <input
                             type="text"
                             placeholder={editingRecord.customer_code} // Show current code as placeholder
@@ -2017,31 +2090,38 @@ const SupplierReport = () => {
         );
     };
 
-    // Helper component for rendering supplier codes
-    const SupplierCodeList = ({ items, type, searchTerm }) => {
-        const groupedItems = useMemo(() => {
-            return items.reduce((acc, item) => {
-                const { supplier_code, supplier_bill_no } = item;
-                if (!supplier_code) return acc;
-                if (!acc[supplier_code]) acc[supplier_code] = [];
-                if (type === 'printed' && supplier_bill_no) acc[supplier_code].push(supplier_bill_no);
-                else if (type === 'unprinted' && !acc[supplier_code].includes(supplier_code)) acc[supplier_code].push(supplier_code);
-                return acc;
-            }, {});
-        }, [items, type]);
+    // Renders the supplier codes of a side bar. A plain render function rather than a component
+    // defined inside this one: an inner component is a new type on every render, so React threw
+    // away and rebuilt every bill button on each keystroke and each 3-second refresh.
+    const renderSupplierCodeList = ({ items, type, searchTerm }) => {
+        const groupedItems = items.reduce((acc, item) => {
+            const { supplier_code, supplier_bill_no } = item;
+            if (!supplier_code) return acc;
+            if (!acc[supplier_code]) acc[supplier_code] = [];
+            if (type === 'printed' && supplier_bill_no) acc[supplier_code].push(supplier_bill_no);
+            else if (type === 'unprinted' && !acc[supplier_code].includes(supplier_code)) acc[supplier_code].push(supplier_code);
+            return acc;
+        }, {});
 
         const supplierCodes = Object.keys(groupedItems);
         const buttonBaseStyle = { width: '100%', display: 'block', textAlign: 'left', padding: '10px 15px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600', border: 'none', boxShadow: '0 2px 4px rgba(0,0,0,0.05)', fontSize: '1rem', marginBottom: '4px', boxSizing: 'border-box' };
         const buttonStyle = type === 'printed' ? { ...buttonBaseStyle, backgroundColor: '#1E88E5', color: 'white' } : { ...buttonBaseStyle, backgroundColor: '#FF7043', color: 'white' };
 
-        if (items.length === 0) return <p style={{ color: '#6c757d', padding: '10px' }}>{searchTerm ? `No results found` : 'මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත'}</p>;
+        if (items.length === 0) return <p style={{ color: '#6c757d', padding: '10px' }}>{searchTerm ? `No results found` : tr("මෙම ප්‍රවර්ගයේ සැපයුම්කරු නොමැත")}</p>;
 
         return (
             <div style={listContainerStyle}>
                 {supplierCodes.map(code => (
                     <div key={code}>
                         {groupedItems[code].map(id => (
-                            <button key={id} onClick={() => type === 'printed' ? handlePrintedBillClick(code, id) : handleUnprintedBillClick(code, null)} style={buttonStyle}>
+                            <button
+                                key={id}
+                                onClick={() => type === 'printed' ? handlePrintedBillClick(code, id) : handleUnprintedBillClick(code, null)}
+                                // Start loading the bill as soon as the pointer/keyboard reaches it
+                                onMouseEnter={() => prefetchBill(code, type === 'printed' ? id : null, type !== 'printed')}
+                                onFocus={() => prefetchBill(code, type === 'printed' ? id : null, type !== 'printed')}
+                                style={buttonStyle}
+                            >
                                 <span style={{ display: "block", textAlign: "left", fontSize: "15px", fontWeight: "600" }}>{type === 'printed' ? `${code}-${id}` : `${code}`}</span>
                             </button>
                         ))}
@@ -2145,7 +2225,7 @@ const SupplierReport = () => {
                 <div style={headerStyle}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                         <h2 style={{ fontSize: "1.5rem", color: "white", margin: 0 }}>
-                            ගනුදෙනු විස්තර (බිල් අංකය: <strong>{selectedBillNo || 'N/A'}</strong>)
+                            {tr("ගනුදෙනු විස්තර (බිල් අංකය:")} <strong>{selectedBillNo || 'N/A'}</strong>)
                         </h2>
 
                         {/* TELEPHONE INPUT - DISABLED FOR PRINTED BILLS */}
@@ -2154,7 +2234,7 @@ const SupplierReport = () => {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <input
                                     type="text"
-                                    placeholder="දුරකථන අංකය..."
+                                    placeholder={tr("දුරකථන අංකය...")}
                                     value={phoneNo}
                                     onChange={(e) => {
                                         setPhoneNo(e.target.value);
@@ -2213,17 +2293,17 @@ const SupplierReport = () => {
                         <thead>
                             <tr>
                                 <th style={{ ...thStyle, textAlign: 'center' }}><input type="checkbox" checked={allDetailsSelected} onChange={toggleSelectAllTransactions} disabled={supplierDetails.length === 0} title="Select all" style={{ cursor: 'pointer', width: '16px', height: '16px' }} /></th>
-                                <th style={thStyle}>බිල් අං:</th>
-                                <th style={thStyle}>ගනුදෙ</th>
-                                <th style={thStyle}>අයිත</th>
-                                <th style={thStyle}>අසුරුම්</th>
-                                <th style={thStyle}>බර</th>
-                                <th style={thStyle}>ගනුදෙ මිල</th>
-                                <th style={thStyle}>සැපයුම් මිල</th>
-                                <th style={thStyle}>ගනුදෙ එක</th>
-                                <th style={thStyle}>සැපයුම් එක</th>
-                                <th style={thStyle}>කොමි</th>
-                                <th style={thStyle}>මලු විය</th>
+                                <th style={thStyle}>{tr("බිල් අං:")}</th>
+                                <th style={thStyle}>{tr("ගනුදෙ")}</th>
+                                <th style={thStyle}>{tr("අයිත")}</th>
+                                <th style={thStyle}>{tr("අසුරුම්")}</th>
+                                <th style={thStyle}>{tr("බර")}</th>
+                                <th style={thStyle}>{tr("ගනුදෙ මිල")}</th>
+                                <th style={thStyle}>{tr("සැපයුම් මිල")}</th>
+                                <th style={thStyle}>{tr("ගනුදෙ එක")}</th>
+                                <th style={thStyle}>{tr("සැපයුම් එක")}</th>
+                                <th style={thStyle}>{tr("කොමි")}</th>
+                                <th style={thStyle}>{tr("මලු විය")}</th>
                             </tr>
                         </thead>
                         {selectedSupplier && supplierDetails.length > 0 ? renderDataRows() : <tbody><tr><td colSpan="12" style={{ textAlign: 'center', color: '#6c757d', fontStyle: 'italic', padding: '50px 0' }}>Select a bill to view details</td></tr></tbody>}
@@ -2234,7 +2314,7 @@ const SupplierReport = () => {
                     <>
                         <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '0px' }}>
                             <thead>
-                                <tr><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>අයිතමය නම</th><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>සම්පූර්ණ බර</th><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>මුළු අසුරුම්</th></tr>
+                                <tr><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>{tr("අයිතමය නම")}</th><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>{tr("සම්පූර්ණ බර")}</th><th style={{ ...thStyle, backgroundColor: '#6c757d' }}>{tr("මුළු අසුරුම්")}</th></tr>
                             </thead>
                             <tbody>
                                 {Object.keys(itemSummaryData).map((name, i) => (
@@ -2244,7 +2324,7 @@ const SupplierReport = () => {
                         </table>
 
                         <div style={{ marginTop: '30px', padding: '20px', border: '1px solid #ffffff33', borderRadius: '8px', backgroundColor: '#ffffff11' }}>
-                            <h3 style={{ color: '#ffc107', marginTop: 0, fontSize: '1.2rem' }}>අත්තිකාරම් ඇතුලත් කරන්න (Advance Entry)</h3>
+                            <h3 style={{ color: '#ffc107', marginTop: 0, fontSize: '1.2rem' }}>{tr("අත්තිකාරම් ඇතුලත් කරන්න (Advance Entry)")}</h3>
                             <form onSubmit={handleAdvanceSubmit} style={{ display: 'flex', gap: '15px', alignItems: 'flex-end' }}>
                                 <div style={{ flex: 1 }}>
                                     <label style={{ fontSize: '0.8rem', color: '#eee', display: 'block', marginBottom: '5px' }}>Supplier Code</label>
@@ -2256,7 +2336,7 @@ const SupplierReport = () => {
                                     />
                                 </div>
                                 <div style={{ flex: 1 }}>
-                                    <label style={{ fontSize: '0.8rem', color: '#eee', display: 'block', marginBottom: '5px' }}>Amount (රු:)</label>
+                                    <label style={{ fontSize: '0.8rem', color: '#eee', display: 'block', marginBottom: '5px' }}>{tr("Amount (රු:)")}</label>
                                     <input
                                         type="number"
                                         name="advance_amount"
@@ -2284,7 +2364,7 @@ const SupplierReport = () => {
 
                         {/* 🚀 NEW: Loan/Payment Input before Print */}
                         <div style={{ marginTop: '20px', padding: '15px', border: '2px solid #17a2b8', borderRadius: '8px', backgroundColor: '#091d3d' }}>
-                            <label style={{ color: '#17a2b8', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>ගෙවන මුදල ඇතුලත් කර Print කරන්න (Enter Paying Amount & Enter):</label>
+                            <label style={{ color: '#17a2b8', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>{tr("ගෙවන මුදල ඇතුලත් කර Print කරන්න (Enter Paying Amount & Enter):")}</label>
                             <input
                                 type="number"
                                 value={payingAmount}
@@ -2309,12 +2389,12 @@ const SupplierReport = () => {
                         alignItems: 'center'
                     }}>
                         <span style={{ color: '#9ca3af', fontWeight: 'bold', fontSize: '1rem', textTransform: 'uppercase' }}>
-                            තෝරාගත් බිල් එකතුව (Selected Bill Total)
+                            {tr("තෝරාගත් බිල් එකතුව (Selected Bill Total)")}
                         </span>
                         <span style={{ color: '#28a745', fontWeight: 'bold', fontSize: '1.5rem' }}>
                             Rs. {(totalsupplierSales + totalCustomerPackCost).toFixed(2)}
                             <span style={{ color: '#9ca3af', fontSize: '0.9rem', marginLeft: '8px' }}>
-                                (මලු: {totalCustomerPackCost.toFixed(2)})
+                                {tr("(මලු:")} {totalCustomerPackCost.toFixed(2)})
                             </span>
                         </span>
                     </div>
@@ -2340,7 +2420,7 @@ const SupplierReport = () => {
     return (
         <>
             <nav className="sr-nav" style={navBarStyle}>
-                <h1 style={{ color: 'white', fontSize: '1.5rem', margin: 0 }}>සැපයුම්කරු වාර්තාව</h1>
+                <h1 style={{ color: 'white', fontSize: '1.5rem', margin: 0 }}>{tr("සැපයුම්කරු වාර්තාව")}</h1>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                     {/* Auto-refresh indicator with animation when refreshing */}
                     <div style={{
@@ -2390,8 +2470,8 @@ const SupplierReport = () => {
                         </button>
                     )}
 
-                    <button style={{ padding: '8px 15px', fontSize: '1rem', fontWeight: 'bold', backgroundColor: '#e83e8c', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }} onClick={() => navigate('/suppliers/printed-report')}>සැපයුම්කරු ණය</button>
-                    <button style={{ padding: '10px 20px', fontSize: '1rem', fontWeight: 'bold', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }} onClick={goToSalesEntry}>මුල් පිටුව</button>
+                    <button style={{ padding: '8px 15px', fontSize: '1rem', fontWeight: 'bold', backgroundColor: '#e83e8c', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }} onClick={() => navigate('/suppliers/printed-report')}>{tr("සැපයුම්කරු ණය")}</button>
+                    <button style={{ padding: '10px 20px', fontSize: '1rem', fontWeight: 'bold', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }} onClick={goToSalesEntry}>{tr("මුල් පිටුව")}</button>
                 </div>
             </nav>
 
@@ -2399,17 +2479,17 @@ const SupplierReport = () => {
                 <div className="sr-sections" style={sectionsContainerStyle}>
                     <div className="sr-side" style={printedContainerStyle}>
                         <div className="sr-side-section" style={printedSectionStyle}>
-                            <h2 style={{ ...printedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px' }}> මුද්‍රණය කළ </h2>
-                            <input type="text" placeholder="🔍 මුද්‍රිත සෙවීම..." value={printedSearchTerm} onChange={(e) => setPrintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
-                            <SupplierCodeList items={filteredPrintedItems} type="printed" searchTerm={printedSearchTerm} />
+                            <h2 style={{ ...printedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px' }}> {tr("මුද්‍රණය කළ")} </h2>
+                            <input type="text" placeholder={tr("🔍 මුද්‍රිත සෙවීම...")} value={printedSearchTerm} onChange={(e) => setPrintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
+                            {renderSupplierCodeList({ items: filteredPrintedItems, type: "printed", searchTerm: printedSearchTerm })}
                         </div>
                     </div>
                     <div className="sr-center" style={centerPanelContainerStyle}>{renderDetailsPanel()}</div>
                     <div className="sr-side" style={unprintedContainerStyle}>
                         <div className="sr-side-section" style={unprintedSectionStyle}>
-                            <h2 style={{ ...unprintedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px', whiteSpace: 'nowrap' }}>මුද්‍රණය නොකළ</h2>
-                            <input type="text" placeholder="🔍 මුද්‍රණ නොකළ සෙවීම..." value={unprintedSearchTerm} onChange={(e) => setUnprintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
-                            <SupplierCodeList items={filteredUnprintedItems} type="unprinted" searchTerm={unprintedSearchTerm} />
+                            <h2 style={{ ...unprintedHeaderStyle, padding: '0 25px 10px 25px', marginBottom: '15px', whiteSpace: 'nowrap' }}>{tr("මුද්‍රණය නොකළ")}</h2>
+                            <input type="text" placeholder={tr("🔍 මුද්‍රණ නොකළ සෙවීම...")} value={unprintedSearchTerm} onChange={(e) => setUnprintedSearchTerm(e.target.value)} style={{ ...searchBarStyle, marginBottom: '20px', height: '22px', padding: '12px 25px' }} />
+                            {renderSupplierCodeList({ items: filteredUnprintedItems, type: "unprinted", searchTerm: unprintedSearchTerm })}
                         </div>
                     </div>
                 </div>
@@ -2431,7 +2511,7 @@ const SupplierReport = () => {
             {printJob && (
                 <PrintPreviewDialog
                     html={printJob.previewHtml}
-                    title={`ගොවි බිල මුද්‍රණය / Print supplier bill — ${printJob.supplierCode}`}
+                    title={`${tr("ගොවි බිල මුද්‍රණය / Print supplier bill —")} ${printJob.supplierCode}`}
                     onPrint={executePrintJob}
                     onCancel={handleCancelPrintJob}
                     busy={printJob.busy}

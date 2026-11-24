@@ -13,6 +13,7 @@ import DayProcessModal from '../Modals/DayProcessModal';
 import TodaysKuliyaModal from '../Kuliya/TodaysKuliyaModal';
 import { SHOP_NAME } from '../../config/shop';
 import { APP_BASE } from '../../config/paths';
+import { tr, getLang, setLang, LANGUAGES } from '../../i18n';
 
 const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintMode }) => {
     const location = useLocation();
@@ -191,25 +192,25 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                             <div className="navbar-nav d-flex flex-row flex-wrap align-items-center gap-2 gap-lg-0">
                                 <div className="nav-item dropdown mx-1">
                                     <button className="btn btn-outline-light btn-sm dropdown-toggle" id="masterDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i className="material-icons align-middle me-1">menu_book</i> ප්‍රධාන ගොනුව
+                                        <i className="material-icons align-middle me-1">menu_book</i> {tr("ප්‍රධාන ගොනුව")}
                                     </button>
                                     <ul className="dropdown-menu dropdown-menu-dark" aria-labelledby="masterDropdown">
-                                        <li><Link to="/customers" className="dropdown-item"><i className="material-icons align-middle me-1">people</i> පාරිභෝගිකයින්</Link></li>
-                                        <li><Link to="/items" className="dropdown-item"><i className="material-icons align-middle me-1">inventory_2</i> භාණ්ඩ</Link></li>
-                                        <li><Link to="/suppliers" className="dropdown-item"><i className="material-icons align-middle me-1">local_shipping</i> සැපයුම්කරුවන්</Link></li>
-                                        <li><Link to="/commissions" className="dropdown-item"><i className="material-icons align-middle me-1">attach_money</i>කොමිස් මුදල්</Link></li>
-                                        <li><Link to="/reports/printed-sales" className="dropdown-item flex items-center"><i className="material-icons me-1">analytics</i>ප්‍රින්ට් කළ වාර්තා</Link></li>
-                                        <li><Link to="/reports/printed-sales2" className="dropdown-item flex items-center"><i className="material-icons me-1">analytics</i>ප්‍රින්ට් කළ වාර්තා 2</Link></li>
+                                        <li><Link to="/customers" className="dropdown-item"><i className="material-icons align-middle me-1">people</i> {tr("පාරිභෝගිකයින්")}</Link></li>
+                                        <li><Link to="/items" className="dropdown-item"><i className="material-icons align-middle me-1">inventory_2</i> {tr("භාණ්ඩ")}</Link></li>
+                                        <li><Link to="/suppliers" className="dropdown-item"><i className="material-icons align-middle me-1">local_shipping</i> {tr("සැපයුම්කරුවන්")}</Link></li>
+                                        <li><Link to="/commissions" className="dropdown-item"><i className="material-icons align-middle me-1">attach_money</i>{tr("කොමිස් මුදල්")}</Link></li>
+                                        <li><Link to="/reports/printed-sales" className="dropdown-item flex items-center"><i className="material-icons me-1">analytics</i>{tr("ප්‍රින්ට් කළ වාර්තා")}</Link></li>
+                                        <li><Link to="/reports/printed-sales2" className="dropdown-item flex items-center"><i className="material-icons me-1">analytics</i>{tr("ප්‍රින්ට් කළ වාර්තා 2")}</Link></li>
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
                                             <button type="button" className="dropdown-item text-warning" onClick={() => navigateTo('/customers-loans/report')}>
-                                                <i className="material-icons align-middle me-1 text-warning">account_balance</i> ණය වාර්තාව
+                                                <i className="material-icons align-middle me-1 text-warning">account_balance</i> {tr("ණය වාර්තාව")}
                                             </button>
                                         </li>
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
                                             <button type="button" className="dropdown-item text-success" onClick={openTodaysKuliyaModal}>
-                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> අද කුලිය (Today's Kuliya)
+                                                <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("අද කුලිය (Today's Kuliya)")}
                                             </button>
                                         </li>
                                     </ul>
@@ -217,9 +218,9 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
 
                                 {user?.role !== 'Admin' && (
                                     <>
-                                        <Link to="/customers-loans" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }}>ණය දීම/ගැනීම</Link>
-                                        <Link to="/supplierreport" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }}>සැපයුම්කරු බිල්පත්</Link>
-                                        <button type="button" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }} onClick={openDayProcessModal}>දින අවසාන ක්‍රියාවලිය</button>
+                                        <Link to="/customers-loans" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }}>{tr("ණය දීම/ගැනීම")}</Link>
+                                        <Link to="/supplierreport" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }}>{tr("සැපයුම්කරු බිල්පත්")}</Link>
+                                        <button type="button" className="btn btn-outline-success btn-sm mx-1" style={{ fontWeight: 'bold', color: '#fff' }} onClick={openDayProcessModal}>{tr("දින අවසාන ක්‍රියාවලිය")}</button>
                                     </>
                                 )}
                             </div>
@@ -247,6 +248,26 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                         {user && (
                             <div className="d-flex align-items-center text-white py-2 py-lg-0">
                                 <span className="me-3 fw-bold" style={{ color: '#ff4444', fontSize: '1.1rem' }}>{settingValue}</span>
+                                <div className="btn-group btn-group-sm me-3" role="group" aria-label="Language">
+                                    <button
+                                        type="button"
+                                        className={`btn ${getLang() === LANGUAGES.EN ? 'btn-light' : 'btn-outline-light'}`}
+                                        style={{ fontWeight: 'bold' }}
+                                        onClick={() => setLang(LANGUAGES.EN)}
+                                        title="English"
+                                    >
+                                        EN
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`btn ${getLang() === LANGUAGES.SI ? 'btn-light' : 'btn-outline-light'}`}
+                                        style={{ fontWeight: 'bold' }}
+                                        onClick={() => setLang(LANGUAGES.SI)}
+                                        title="සිංහල"
+                                    >
+                                        සිං
+                                    </button>
+                                </div>
                                 <button onClick={handleLogout} className="btn btn-sm btn-outline-light" style={{ fontWeight: 'bold' }}>Logout</button>
                             </div>
                         )}
@@ -284,49 +305,49 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                             onClick={openItemReportModal}
                             style={navTextBtn}
                         >
-                            එළවළු
+                            {tr("එළවළු")}
                         </button>
                         <button
                             type="button"
                             onClick={openWeightReportModal}
                             style={navTextBtn}
                         >
-                            බර මත
+                            {tr("බර මත")}
                         </button>
                         <button
                             type="button"
                             onClick={openSalesAdjustmentReportModal}
                             style={navTextBtn}
                         >
-                            වෙනස් කිරීම
+                            {tr("වෙනස් කිරීම")}
                         </button>
                         <button
                             type="button"
                             onClick={() => window.location.href = `${BASE_URL}/financial-report`}
                             style={navTextBtn}
                         >
-                            ආදායම් / වියදම්
+                            {tr("ආදායම් / වියදම්")}
                         </button>
                         <button
                             type="button"
                             onClick={openSalesReportModal}
                             style={navTextBtn}
                         >
-                            විකුණුම් වාර්තාව
+                            {tr("විකුණුම් වාර්තාව")}
                         </button>
                         <button
                             type="button"
                             onClick={handleProfitReportClick}
                             style={navTextBtn}
                         >
-                            සැපයුම් ලාභ
+                            {tr("සැපයුම් ලාභ")}
                         </button>
                         <button
                             type="button"
                             onClick={handleSupplierReportClick}
                             style={navTextBtn}
                         >
-                            සැපයුම් වාර්තාව
+                            {tr("සැපයුම් වාර්තාව")}
                         </button>
                     </div>
                 </nav>
