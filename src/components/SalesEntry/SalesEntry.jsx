@@ -881,83 +881,34 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         // Convert map back to array
         return Array.from(combinedMap.values());
     };
-    // Auto-calculate Kuliya when weight, packs, or item changes.
-    // The local formula fills the field instantly; the backend check is debounced so typing a
-    // weight doesn't fire one request per keystroke (those queued up on the server in front of
-    // the actual save), and a late answer for an older value is ignored.
+    // Auto-fill Kuliya when the item, weight or packs change (unless the cashier typed their own
+    // amount). The rule is simple enough to compute here, so there is no server round-trip; the
+    // value in the field is what gets saved with the record.
     useEffect(() => {
-        let cancelled = false;
-        let timer = null;
-        const fetchKuliya = async () => {
-            // Don't calculate if required fields are missing
-            if (!formData.item_code || !formData.weight || !formData.packs) {
-                return;
-            }
+        if (!formData.item_code || !formData.weight) return;
+        if (state.isKuliyaManuallyChanged) return;
 
-            // Don't override if user manually changed the value
-            if (state.isKuliyaManuallyChanged) {
-                return;
-            }
+        const autoKuliya = calculateKuliyaLocally(
+            formData.item_code,
+            parseFloat(formData.weight) || 0,
+            parseInt(formData.packs) || 0,
+            items
+        );
+        setFormData(prev => (prev.kuliya === autoKuliya ? prev : { ...prev, kuliya: autoKuliya }));
+    }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged]);
 
-            // Show a value instantly from the local formula so the field never sits empty
-            // while waiting on the network; the backend value below corrects it if different.
-            const instantKuliya = calculateKuliyaLocally(
-                formData.item_code,
-                formData.item_name,
-                parseFloat(formData.weight) || 0,
-                parseInt(formData.packs) || 0,
-                items
-            );
-            if (instantKuliya !== undefined) {
-                setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
-            }
-
-            timer = setTimeout(async () => {
-                try {
-                    // Find the selected item to get bag_real_weight
-                    const selectedItem = items.find(i => i.no === formData.item_code);
-                    const bagRealWeight = selectedItem?.bag_real_price || 0;
-
-                    const response = await api.post('/sales/calculate-kuliya', {
-                        item_code: formData.item_code,
-                        item_name: formData.item_name,
-                        weight: parseFloat(formData.weight) || 0,
-                        packs: parseInt(formData.packs) || 0,
-                        bag_real_weight: bagRealWeight
-                    });
-
-                    if (!cancelled && response.data.kuliya !== undefined && !state.isKuliyaManuallyChanged) {
-                        setFormData(prev => ({ ...prev, kuliya: response.data.kuliya }));
-                    }
-                } catch (error) {
-                    console.error("Failed to calculate Kuliya:", error);
-                    // Local value set above already stands as the fallback
-                }
-            }, 300);
-        };
-
-        fetchKuliya();
-        return () => { cancelled = true; if (timer) clearTimeout(timer); };
-    }, [formData.item_code, formData.item_name, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged]);
-    const calculateKuliyaLocally = (itemCode, itemName, weight, packs, items) => {
-        // Find item to get bag_real_weight
-        const selectedItem = items.find(i => i.no === itemCode);
-        const bagWeightPerUnit = selectedItem?.bag_real_price || 0;
-        const totalBagWeight = bagWeightPerUnit * packs;
-        const incomingNetWeight = weight - totalBagWeight;
-
-        if (itemCode && itemCode.startsWith('/')) {
-            return 50;
-        } else if (itemName && itemName.includes('කෙසෙල්')) {
-            return 1.50;
-        } else {
-            if (incomingNetWeight >= 1 && incomingNetWeight <= 9) return 0;
-            if (incomingNetWeight >= 10 && incomingNetWeight <= 19) return 20;
-            if (incomingNetWeight >= 20 && incomingNetWeight <= 49) return 40;
-            if (incomingNetWeight >= 50 && incomingNetWeight <= 99) return 50;
-            if (incomingNetWeight >= 100) return incomingNetWeight;
-            return 0;
-        }
+    // Kuliya rule (same for every item):
+    //   record weight under 50 kg  -> kuliya = the weight   (e.g. 35 kg -> 35)
+    //   record weight 50 kg or more -> kuliya = 50          (e.g. 55 kg -> 50)
+    // "Record weight" is the net weight saved on the record: entered weight minus the item's
+    // bag weight × packs (same as the backend).
+    const calculateKuliyaLocally = (itemCode, weight, packs, items) => {
+        const selectedItem = items.find(i => String(i.no) === String(itemCode));
+        const bagWeightPerUnit = parseFloat(selectedItem?.bag_real_price) || 0;
+        const netWeight = weight - bagWeightPerUnit * packs;
+        if (netWeight <= 0) return 0;
+        if (netWeight >= 50) return 50;
+        return Math.round(netWeight * 100) / 100;
     };
     const handleKuliyaChange = (value) => {
         // Allow only numbers and decimal point
@@ -1766,7 +1717,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             pack_due: fetchedPackDue,
             total: sale.total || "",
             packs: sale.packs || "",
-            kuliya: sale.Kuliya || ""  // ← ADD THIS
+            kuliya: sale.Kuliya ?? ""  // a saved kuliya of 0 shows as 0, not blank
         }));
         updateState({
             editingSaleId: sale.id,
@@ -1774,7 +1725,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             priceManuallyChanged: false,
             gridPricePerKg: sale.price_per_kg || "",
             selectedSaleForBreakdown: sale,
-            isKuliyaManuallyChanged: false  // ← ADD THIS
+            // Keep the record's saved kuliya (it may be a custom amount); changing the weight or
+            // packs switches back to the automatic value
+            isKuliyaManuallyChanged: sale.Kuliya !== null && sale.Kuliya !== undefined && sale.Kuliya !== ''
         });
 
         // FIX: Set focus to weight field and ensure Enter key navigation works
@@ -1991,7 +1944,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             total: parseFloat(formData.total) || 0,
             packs: parseFloat(formData.packs) || 0,
             given_amount: formData.given_amount ? parseFloat(formData.given_amount) : null,
-            kuliya: formData.kuliya ? parseFloat(formData.kuliya) : null,
+            kuliya: (formData.kuliya !== '' && formData.kuliya !== null && formData.kuliya !== undefined && !isNaN(parseFloat(formData.kuliya))) ? parseFloat(formData.kuliya) : null,
             ...(billPrintedStatus && { bill_printed: billPrintedStatus }),
             ...(billNoToUse && { bill_no: billNoToUse }),
             update_related_price: shouldUpdateRelatedPrice
@@ -2041,7 +1994,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         }
 
         setFormData({ ...initialFormData, customer_code: customerCode, customer_name: currentCustomerName, telephone_no: currentTelephone, supplier_code: currentSupplierCode });
-        updateState({ errors: {}, editingSaleId: null, isManualClear: false, priceManuallyChanged: false, gridPricePerKg: "" });
+        updateState({ errors: {}, editingSaleId: null, isManualClear: false, priceManuallyChanged: false, gridPricePerKg: "", isKuliyaManuallyChanged: false });
         if (refs.supplier_code.current) {
             refs.supplier_code.current.focus();
             refs.supplier_code.current.select();
@@ -2942,8 +2895,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                                 handleKeyDown(e, id);
                                                                 return;
                                                             }
-                                                            // Block number keys (0-9) and other keys except backspace, delete, tab, etc.
-                                                            const blockedKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '-', 'e', 'E', '+'];
+                                                            // Digits and '.' are allowed so the cashier can type their own kuliya;
+                                                            // only signs/exponents are blocked.
+                                                            const blockedKeys = ['-', 'e', 'E', '+'];
                                                             if (blockedKeys.includes(e.key)) {
                                                                 e.preventDefault();
                                                             }
