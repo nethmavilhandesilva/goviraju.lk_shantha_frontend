@@ -1,28 +1,18 @@
-import { SHOP_NAME, SHOP_PHONE } from '../config/shop';
+import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n';
 // src/components/BillTemplates.jsx
 
-export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billSize = '3inch' }) => {
-    const formatNumber = (num) => {
-        if (typeof num !== 'number' && typeof num !== 'string') return '0';
-        const number = parseFloat(num);
-        if (isNaN(number)) return '0';
+export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmount = 0 }) => {
+    // 9540 -> "9,540.00" (item rows)
+    const formatAmount = (num) => (parseFloat(num) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // 9540 -> "9540.00" (totals)
+    const formatTotal = (num) => (parseFloat(num) || 0).toFixed(2);
+    // 18 -> "18", 18.5 -> "18.5" (summary line)
+    const formatWeight = (num) => String(parseFloat((parseFloat(num) || 0).toFixed(3)));
 
-        if (Number.isInteger(number)) {
-            return number.toLocaleString('en-US');
-        } else {
-            const parts = number.toFixed(2).split('.');
-            const wholePart = parseInt(parts[0]).toLocaleString('en-US');
-            return `${wholePart}.${parts[1]}`;
-        }
-    };
-
-    const date = new Date().toLocaleDateString();
-    const time = new Date().toLocaleTimeString();
-
-    console.log('[ThermalBillHTML] incoming salesData Kuliya check:', salesData.map(s => ({
-        id: s.id, item_name: s.item_name, weight: s.weight, packs: s.packs, Kuliya: s.Kuliya
-    })));
+    // Always MM/DD/YYYY, whatever the computer's regional settings are
+    const now = new Date();
+    const date = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}/${now.getFullYear()}`;
 
     const groupedById = new Map();
     salesData.forEach((s, index) => {
@@ -46,184 +36,135 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, mobile, globa
 
     const uniqueSalesData = Array.from(groupedById.values());
 
-    console.log('[ThermalBillHTML] after grouping, Kuliya per row:', uniqueSalesData.map(s => ({
-        item_name: s.item_name, Kuliya: s.Kuliya
-    })));
-
     let totalSales = 0;
     let totalPackCost = 0;
     let totalKuliyaSum = 0;
+    let totalPacksSum = 0;
     const consolidatedSummary = {};
 
     uniqueSalesData.forEach(s => {
         const itemName = s.item_name || 'Unknown';
-        const weight = s.weight;
-        const price = s.price_per_kg;
-        const packs = s.packs;
-        const packCost = s.CustomerPackCost;
-        const kuliya = s.Kuliya;
-
         if (!consolidatedSummary[itemName]) consolidatedSummary[itemName] = { totalWeight: 0, totalPacks: 0 };
-        consolidatedSummary[itemName].totalWeight += weight;
-        consolidatedSummary[itemName].totalPacks += packs;
+        consolidatedSummary[itemName].totalWeight += s.weight;
+        consolidatedSummary[itemName].totalPacks += s.packs;
 
-        totalSales += (weight * price);
-        totalPackCost += (packs * packCost);
-        totalKuliyaSum += kuliya;
+        totalSales += s.weight * s.price_per_kg;
+        totalPackCost += s.packs * s.CustomerPackCost;
+        totalKuliyaSum += s.Kuliya;
+        totalPacksSum += s.packs;
     });
 
-    const totalPacksSum = Object.values(consolidatedSummary).reduce((sum, item) => sum + item.totalPacks, 0);
     const finalGrandTotal = totalSales + totalPackCost + totalKuliyaSum;
 
-    // Optimized for Epson TM-T81III (80mm width)
-    const receiptMaxWidth = '280px'; // Slightly narrower than 350px to ensure no cutoff
+    // Each record: item name on its own line, then packs / weight / price / value
+    const itemsHtml = uniqueSalesData.map(s => `
+                <tbody class="cb-item">
+                    <tr><td colspan="4" class="cb-item-name">${s.item_name || ''}</td></tr>
+                    <tr class="cb-item-values">
+                        <td>${s.packs}</td>
+                        <td>${formatAmount(s.weight)}</td>
+                        <td>${formatAmount(s.price_per_kg)}</td>
+                        <td>${formatAmount(s.weight * s.price_per_kg)}</td>
+                    </tr>
+                </tbody>`).join('');
 
-    const itemsHtml = uniqueSalesData.map(s => {
-        const weight = s.weight;
-        const price = s.price_per_kg;
-        const value = (weight * price).toFixed(2);
+    const summaryHtml = Object.entries(consolidatedSummary)
+        .map(([name, d]) => `<span>(${name} ${formatWeight(d.totalWeight)}/${d.totalPacks})</span>`)
+        .join(' ');
 
-        return `
-        <tr style="font-size:16px; font-weight: bold; color: #000;">
-            <td style="text-align:left; padding:8px 0;">
-                ${s.item_name || ""}<br>${formatNumber(s.packs)}
-            </td>
-            <td style="text-align:right; padding:8px 2px;">
-                ${formatNumber(weight.toFixed(2))}
-            </td>
-            <td style="text-align:right; padding:8px 2px;">
-                ${formatNumber(price.toFixed(2))}
-            </td>
-            <td style="text-align:right; padding:8px 0;">
-                <div style="font-size:20px;">${s.supplier_code || "ASW"}</div>
-                <div>${formatNumber(value)}</div>
-            </td>
-        </tr>`;
-    }).join("");
-
-    const summaryEntries = Object.entries(consolidatedSummary);
-    let summaryHtmlContent = '';
-    for (let i = 0; i < summaryEntries.length; i += 2) {
-        const [n1, d1] = summaryEntries[i];
-        const [n2, d2] = summaryEntries[i + 1] || [null, null];
-        summaryHtmlContent += `
-        <tr>
-            <td style="padding:4px; font-weight:bold;">${n1}:${formatNumber(d1.totalWeight)}/${d1.totalPacks}</td>
-            <td style="padding:4px; font-weight:bold;">${d2 ? `${n2}:${formatNumber(d2.totalWeight)}/${d2.totalPacks}` : ''}</td>
-        </tr>`;
-    }
-
+    // 72mm is the printable width of an 80mm printer (Epson TM-T81III); centred, so nothing is
+    // cut off on either side. Every text block shares the same left/right inset (--cb-inset) and
+    // only the rules run the full width. Styles are scoped to .cust-bill because the F2 preview
+    // and the public bill page put this HTML straight into the app's own page.
     return `
     <!DOCTYPE html>
     <html>
     <head>
         <meta charset="UTF-8">
         <style>
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { font-family: 'Arial', sans-serif; background: white; }
-            .receipt-main { width: ${receiptMaxWidth}; margin: 0 auto; padding: 5px; }
             @media print {
-                @page { margin: 0; size: 80mm auto; }
-                body { width: 80mm; }
+                @page { margin: 0; }
+                body { margin: 0; }
             }
-            .header { text-align: center; }
-            .badge { border: 2px solid #000; padding: 4px 8px; font-size: 18px; font-weight: bold; }
-            .info-section { font-size: 16px; margin-top: 10px; }
-            hr { border: none; border-top: 2px solid #000; margin: 8px 0; }
-            table { width: 100%; border-collapse: collapse; }
-            .total-table { margin-top: 15px; font-weight: bold; font-size: 20px; }
+            .cust-bill, .cust-bill * { margin: 0; padding: 0; box-sizing: border-box; }
+            .cust-bill {
+                --cb-inset: 8px;
+                --cb-digits: 'Times New Roman', 'Iskoola Pota', 'Nirmala UI', 'Noto Sans Sinhala', serif;
+                width: 72mm; max-width: 100%; margin: 0 auto; padding: 4px 2px; background: #fff; color: #000;
+                font-family: Arial, 'Iskoola Pota', 'Nirmala UI', 'Noto Sans Sinhala', sans-serif;
+                font-size: 13px; line-height: 1.35; text-align: left;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            .cust-bill .cb-shop { border-top: 2px solid #000; padding: 4px var(--cb-inset) 6px; color: #f00; font-size: 25px; font-weight: bold; white-space: nowrap; }
+            .cust-bill .cb-boxes, .cust-bill .cb-bill-row { display: flex; justify-content: space-between; }
+            .cust-bill .cb-boxes { align-items: stretch; padding: 0 var(--cb-inset) 4px; }
+            .cust-bill .cb-box { display: flex; align-items: center; justify-content: center; border: 1.5px solid #000; padding: 4px 3px; font-size: 22px; line-height: 1.2; font-weight: bold; text-align: center; white-space: nowrap; }
+            .cust-bill .cb-customer { width: 56%; white-space: normal; overflow-wrap: anywhere; }
+            .cust-bill .cb-info { padding: 0 var(--cb-inset) 4px; }
+            .cust-bill .cb-address { font-style: italic; font-weight: bold; white-space: nowrap; }
+            .cust-bill .cb-bill-row { align-items: baseline; gap: 6px; font-size: 12px; font-weight: bold; white-space: nowrap; padding: 2px 0; }
+            .cust-bill .cb-bill-row b { font-family: var(--cb-digits); font-size: 14px; }
+            .cust-bill .cb-phone { font-family: var(--cb-digits); font-size: 14px; font-style: italic; font-weight: bold; }
+            .cust-bill table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #000; background: #fff; }
+            .cust-bill td, .cust-bill th { border: 0; color: #000; background: #fff; vertical-align: top; text-align: right; font-weight: bold; }
+            .cust-bill thead { display: table-row-group; }
+            .cust-bill tr > :first-child { text-align: left; padding-left: var(--cb-inset); }
+            .cust-bill tr > :last-child { padding-right: var(--cb-inset); }
+            .cust-bill .cb-head th { border-top: 1px solid #000; border-bottom: 1px solid #000; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
+            .cust-bill .cb-item { page-break-inside: avoid; break-inside: avoid; }
+            .cust-bill .cb-item-name { padding-top: 4px; font-size: 16px; }
+            .cust-bill .cb-item-values td { padding-top: 1px; padding-bottom: 3px; font-size: 13px; white-space: nowrap; }
+            .cust-bill .cb-item-values td:first-child { padding-left: 24px; }
+            .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }
+            .cust-bill .cb-totals td { padding: 2px 0; vertical-align: middle; }
+            .cust-bill .cb-totals .cb-label { padding-left: 24px; font-size: 13px; white-space: nowrap; }
+            .cust-bill .cb-totals .cb-packs { padding-left: 76px; font-size: 14px; }
+            .cust-bill .cb-totals .cb-amount { font-size: 17px; white-space: nowrap; }
+            .cust-bill .cb-totals .cb-grand { border-top: 1px solid #000; border-bottom: 4px double #000; font-size: 20px; padding-top: 4px; padding-bottom: 4px; }
+            .cust-bill .cb-summary { border-bottom: 1px solid #000; padding: 8px var(--cb-inset) 18px; font-family: var(--cb-digits); font-size: 13px; }
+            .cust-bill .cb-summary span { display: inline-block; margin-right: 6px; }
         </style>
     </head>
     <body>
-        <div class="receipt-main">
-            <div class="header">
-         <span class="badge" style="position: relative; top: 3px;">F2-1</span>
-             <div style="margin-top: 8px; font-size: 22px; font-weight: bold;">
-    ${SHOP_NAME}
-</div>
-
-<div style="margin: 5px 0 10px 0;">
-    <span class="badge">${customerName.toUpperCase()}</span>
-</div>
-                <div style="font-size: 14px; font-weight: bold;">${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}</div>
+        <div class="cust-bill">
+            <div class="cb-shop">${SHOP_NAME}</div>
+            <div class="cb-boxes">
+                <div class="cb-box">${SHOP_STALL_NO}</div>
+                <div class="cb-box cb-customer">${(customerName || '').toUpperCase()}</div>
             </div>
-
-            <div class="info-section">
-                <div style="font-weight: bold; font-size: 14px;">Tel: ${SHOP_PHONE}</div>
-                <div style="display:flex; justify-content:space-between; font-size: 13px; margin-top: 5px;">
-                    <span>${tr("බිල් අංකය:")} ${billNo}</span>
-                    <div style="text-align:right;">
-                        <span style="white-space:nowrap;">${tr("දිනය:")} ${date}</span><br>
-                        <span>${time}</span>
-                    </div>
+            <div class="cb-info">
+                <div class="cb-address">${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}</div>
+                <div class="cb-bill-row">
+                    <span>${tr("බිල් අංකය")} <b>${billNo}</b></span>
+                    <span>${tr("දිනය")} : <b>${date}</b></span>
                 </div>
+                <div class="cb-phone">${tr("දුර:")} ${SHOP_PHONE}</div>
             </div>
-
-            <hr />
 
             <table>
-                <colgroup>
-                    <col style="width:30%;">
-                    <col style="width:20%;">
-                    <col style="width:20%;">
-                    <col style="width:30%;">
-                </colgroup>
+                <colgroup><col style="width:22%;"><col style="width:22%;"><col style="width:23%;"><col style="width:33%;"></colgroup>
                 <thead>
-                    <tr style="border-bottom:2px solid #000; font-weight:bold; font-size:14px;">
-                      <th style="text-align:left;">
-                       ${tr("වර්ගය")}<br>${tr("මලු")}
-                       </th>
-                        <th style="text-align:right;">${tr("කිලෝ")}</th>
-                        <th style="text-align:right;">${tr("මිල")}</th>
-                        <th style="text-align:right;">${tr("අගය")}</th>
+                    <tr class="cb-head">
+                        <th>${tr("වර්ගය")}<br>${tr("මලු")}</th>
+                        <th>${tr("බර")}</th>
+                        <th>${tr("මිල")}</th>
+                        <th>${tr("අගය")}</th>
                     </tr>
-                </thead>
-                <tbody>${itemsHtml}</tbody>
-                <tfoot>
-                    <tr style="border-top:2px solid #000;">
-                        <td colspan="4" style="padding-top:10px;">
-                            <div style="display:flex; justify-content:space-between; font-size:24px; font-weight:bold;">
-                                <span>${formatNumber(totalPacksSum)}</span>
-                                <span>${Number(totalSales).toFixed(2)}</span>
-                            </div>
-                        </td>
-                    </tr>
-                </tfoot>
+                </thead>${itemsHtml}
             </table>
 
-            <table class="total-table">
-                ${totalPackCost > 0 ? `
-<tr>
-    <td style="font-size:14px;">${tr("මලු:")}</td>
-    <td style="text-align:right;">${formatNumber(totalPackCost.toFixed(2))}</td>
-</tr>` : ''}
+            <div class="cb-totals-wrap"><table class="cb-totals">
+                <colgroup><col style="width:44%;"><col style="width:56%;"></colgroup>
+                <tbody>
+                    <tr><td class="cb-packs">${totalPacksSum}</td><td class="cb-amount">${formatTotal(totalSales)}</td></tr>
+                    <tr><td class="cb-label">${tr("මලු")}</td><td class="cb-amount">${formatTotal(totalPackCost)}</td></tr>
+                    <tr><td class="cb-label">${tr("කුලිය")}</td><td class="cb-amount">${formatTotal(totalKuliyaSum)}</td></tr>
+                    <tr><td class="cb-label">${tr("එකතුව")} :</td><td class="cb-amount cb-grand">${formatTotal(finalGrandTotal)}</td></tr>
+                    ${Number(globalLoanAmount) ? `<tr><td class="cb-label">${tr("පෙර ණය:")}</td><td class="cb-amount">${formatTotal(Math.abs(globalLoanAmount))}</td></tr>` : ''}
+                </tbody>
+            </table></div>
 
-<tr>
-    <td style="font-size:14px;">${tr("කුලිය:")}</td>
-    <td style="text-align:right;">${formatNumber(totalKuliyaSum.toFixed(2))}</td>
-</tr>
-                <tr>
-                    <td style="padding-top:10px;">${tr("එකතුව:")}</td>
-                    <td style="text-align:right; padding-top:10px;">
-                        <span style="border-bottom:4px double #000; border-top:1px solid #000; font-size:26px;">
-                            ${Number(finalGrandTotal).toFixed(2)}
-                        </span>
-                    </td>
-                </tr>
-                ${globalLoanAmount !== 0 ? `
-                <tr>
-                    <td style="font-size:18px; padding-top:10px;">${tr("පෙර ණය:")}</td>
-                    <td style="text-align:right; font-size:20px; padding-top:10px;">
-                        Rs. ${formatNumber(Math.abs(globalLoanAmount).toFixed(2))}
-                    </td>
-                </tr>` : ''}
-            </table>
-
-            <div style="margin-top:20px; border-top:1px dashed #000; padding-top:10px;">
-                <table style="font-size:12px;">
-                    <tbody>${summaryHtmlContent}</tbody>
-                </table>
-            </div>
+            <div class="cb-summary">${summaryHtml}</div>
         </div>
     </body>
     </html>`;
@@ -396,7 +337,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
             </div>
             
             <div class="info-row" style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="font-size: 4.6mm; font-weight: bold;">F2-1</div>
+                <div style="font-size: 4.6mm; font-weight: bold;">${SHOP_STALL_NO}</div>
                 <div style="font-size: 4.6mm; font-weight: bold;">${tr("ගණුම්කරු:")} ${(customerName || '').toUpperCase()}</div>
             </div>
             
@@ -485,7 +426,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
                 </div>
                 
                 <div class="info-row" style="display: flex; justify-content: space-between; align-items: center;">
-                    <div style="font-size: 4.6mm; font-weight: bold;">F2-1</div>
+                    <div style="font-size: 4.6mm; font-weight: bold;">${SHOP_STALL_NO}</div>
                     <div style="font-size: 4.6mm; font-weight: bold;">${tr("ගණුම්කරු:")} ${(customerName || '').toUpperCase()}</div>
                 </div>
                 

@@ -13,6 +13,7 @@ import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n';
 
 const routes = {
+    nextBillNo: "/sales/next-bill-no",
     markPrinted: "/sales/mark-printed",
     confirmPrint: "/sales/confirm-print",
     cancelPrint: "/sales/cancel-print",
@@ -743,6 +744,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // Last printed bill's final total, persisted in localStorage so it survives reloads/navigation
     // Bill waiting in the app's own print window (F1): nothing is marked printed until Print
     const [printJob, setPrintJob] = useState(null);
+    const printJobIdRef = useRef(0);
+    // Number shown for a new bill in the F2 preview
+    const [previewNextBillNo, setPreviewNextBillNo] = useState("...");
     const [lastPrintedBill, setLastPrintedBill] = useState(() => {
         try {
             const saved = localStorage.getItem('lastPrintedBill');
@@ -2297,6 +2301,26 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         return A4BillHTML({ salesData, billNo, customerName, mobile, globalLoanAmount });
     };
 
+    // The number the next new bill will get (preview only; nothing is reserved). The printed
+    // bill always uses the number saved by mark-printed. "(Auto)" if the server can't say.
+    const fetchNextBillNo = async () => {
+        try {
+            const res = await api.get(routes.nextBillNo);
+            return res.data?.next_bill_no || "(Auto)";
+        } catch (error) {
+            console.warn("Could not load the next bill number:", error.message);
+            return "(Auto)";
+        }
+    };
+
+    useEffect(() => {
+        if (!state.showBillPreview) return;
+        let cancelled = false;
+        setPreviewNextBillNo("...");
+        fetchNextBillNo().then(no => { if (!cancelled) setPreviewNextBillNo(no); });
+        return () => { cancelled = true; };
+    }, [state.showBillPreview]);
+
     // F2 quick preview: shows the bill exactly as F1 would print it, built straight from
     // the currently displayed sales (no server refetch), in a small modal — no print dialog.
     const renderBillPreviewModal = () => {
@@ -2310,9 +2334,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const mobile = formData.telephone_no || SHOP_PHONE;
         const currentLoan = loanAmount || 0;
         const isA4 = printMode === 'a4';
+        const previewBillNo = displayedSales.find(s => s.bill_no)?.bill_no || previewNextBillNo;
         const previewHtml = isA4
-            ? buildA4ReceiptHTML(printData, currentBillNo || "N/A", customerName, mobile, currentLoan)
-            : buildFullReceiptHTML(printData, currentBillNo || "N/A", customerName, mobile, currentLoan, billSize);
+            ? buildA4ReceiptHTML(printData, previewBillNo, customerName, mobile, currentLoan)
+            : buildFullReceiptHTML(printData, previewBillNo, customerName, mobile, currentLoan, billSize);
 
         return (
             <div
@@ -2411,11 +2436,18 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             ? buildA4ReceiptHTML(printData, billNo, customerName, mobile, currentLoan)
             : buildFullReceiptHTML(printData, billNo, customerName, mobile, currentLoan, billSize));
 
-        // Open the app's own print window. The bill number is given when Print is pressed;
-        // a reprint already has its number.
-        const previewBillNo = salesData.find(s => s.bill_no)?.bill_no || "—";
+        // Open the app's own print window at once. A reprint already has its number; for a new
+        // bill the next number is filled in as soon as the server answers.
+        const existingBillNo = salesData.find(s => s.bill_no)?.bill_no;
+        const jobId = ++printJobIdRef.current;
+        if (!existingBillNo) {
+            fetchNextBillNo().then(no => setPrintJob(prev => (
+                prev?.jobId === jobId ? { ...prev, previewHtml: buildReceipt(no) } : prev
+            )));
+        }
         setPrintJob({
-            previewHtml: buildReceipt(previewBillNo),
+            jobId,
+            previewHtml: buildReceipt(existingBillNo || "..."),
             buildReceipt,
             customerCode,
             customerName,
@@ -2478,6 +2510,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                     console.warn("Failed to refetch sales for bill_no fallback:", refetchErr);
                 }
             }
+
+            // Never print a customer bill without its number. Pressing Print again is safe:
+            // the server reuses the number already saved on these records.
+            if (!billNo) throw new Error("No bill number was returned for this bill");
 
             // Persist the last printed bill's total so it's still shown after a page reload/navigation
             const lastPrintedBillInfo = { billNo, customerName, total: billFinalTotal, timestamp: Date.now() };
