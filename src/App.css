@@ -254,3 +254,32 @@ html, body {
     height: 32px;
     padding: 0 8px;
 }
+/* "All Sales Records" (sales entry): a scroll bar that is always visible on the right.
+   Mac hides scroll bars until you scroll, so it is drawn here. */
+.all-sales-scroll::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+.all-sales-scroll::-webkit-scrollbar-track {
+    background: #0f0f23;
+    border-radius: 0 0.5rem 0.5rem 0;
+}
+.all-sales-scroll::-webkit-scrollbar-thumb {
+    background: #6b7280;
+    border: 2px solid #0f0f23;
+    border-radius: 6px;
+    min-height: 30px;
+}
+.all-sales-scroll::-webkit-scrollbar-thumb:hover {
+    background: #9ca3af;
+}
+.all-sales-scroll::-webkit-scrollbar-corner {
+    background: #0f0f23;
+}
+/* Firefox */
+@supports not selector(::-webkit-scrollbar) {
+    .all-sales-scroll {
+        scrollbar-width: auto;
+        scrollbar-color: #6b7280 #0f0f23;
+    }
+}

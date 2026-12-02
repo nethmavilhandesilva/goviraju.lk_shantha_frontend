@@ -3088,9 +3088,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         {/* Scrollable Table Container */}
                                         <div
                                             ref={allSalesScrollRef}
+                                            className="all-sales-scroll"
                                             style={{
                                                 maxHeight: allSalesListHeight ? `${allSalesListHeight}px` : "160px",
-                                                overflowY: "auto",
+                                                overflowY: "scroll",
                                                 overflowX: "auto",
                                                 border: "1px solid #4a5568",
                                                 borderRadius: "0.5rem",
