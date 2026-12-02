@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import Select from "react-select";
 import Layout from "../Layout/Layout";
 import '../../App.css';
@@ -744,6 +744,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // Last printed bill's final total, persisted in localStorage so it survives reloads/navigation
     // Bill waiting in the app's own print window (F1): nothing is marked printed until Print
     const [printJob, setPrintJob] = useState(null);
+    // "All Sales Records": the list is just tall enough for its header and first 3 records
+    const allSalesScrollRef = useRef(null);
+    const [allSalesListHeight, setAllSalesListHeight] = useState(null);
     const printJobIdRef = useRef(0);
     // Number shown for a new bill in the F2 preview
     const [previewNextBillNo, setPreviewNextBillNo] = useState("...");
@@ -2233,6 +2236,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                             </tr>
                                                         ))
     ), [sortedAllSalesRecords, editingSaleId]);
+    useLayoutEffect(() => {
+        const box = allSalesScrollRef.current;
+        if (!box) return;
+        const head = box.querySelector('thead');
+        const rows = [...box.querySelectorAll('tbody > tr')].slice(0, 3);
+        const height = (head?.offsetHeight || 0) + rows.reduce((sum, row) => sum + row.offsetHeight, 0);
+        setAllSalesListHeight(height > 0 ? height + 2 : null);
+    }, [allSalesRecordRows, isLoadingAllSales]);
     const allSalesRecordTotals = useMemo(() => allSalesRecords.reduce((acc, s) => {
         acc.weight += parseFloat(s.weight) || 0;
         acc.total += parseFloat(s.total) || 0;
@@ -2752,7 +2763,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         <div style={{ gridColumnStart: 1, gridColumnEnd: 3 }}>
                                             <input id="supplier_code" ref={refs.supplier_code} name="supplier_code" value={formData.supplier_code} onChange={(e) => handleInputChange("supplier_code", e.target.value.toUpperCase())} onKeyDown={(e) => handleKeyDown(e, "supplier_code")} type="text" placeholder={tr("සැපයුම්කරු")} className="px-2 py-1 uppercase font-bold text-xs border rounded bg-white text-black placeholder-gray-500 w-full" style={{ width: "150px", backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '44px', fontSize: '1.25rem', padding: '0 1rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
                                         </div>
-                                        <div style={{ gridColumnStart: 5, gridColumnEnd: 7, marginLeft: "-120px", marginRight: "-2px", position: "relative", zIndex: 10000 }}>
+                                        {/* Above the customer section (20) but below pop-up windows (Bootstrap modals are 1055); its list opens in its own layer */}
+                                        <div style={{ gridColumnStart: 5, gridColumnEnd: 7, marginLeft: "-120px", marginRight: "-2px", position: "relative", zIndex: 30 }}>
                                             {(() => {
                                                 const currentFilteredOptions = [...items]
                                                     .filter(item => {
@@ -3033,7 +3045,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                 ) : (
                                     <div
                                         style={{
-                                            height: "650px", // Fixed full section height
+                                            marginTop: "40px",
                                             display: "flex",
                                             flexDirection: "column"
                                         }}
@@ -3073,14 +3085,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                                         {/* Scrollable Table Container */}
                                         <div
+                                            ref={allSalesScrollRef}
                                             style={{
-                                                flex: 1,
+                                                maxHeight: allSalesListHeight ? `${allSalesListHeight}px` : "160px",
                                                 overflowY: "auto",
                                                 overflowX: "auto",
                                                 border: "1px solid #4a5568",
                                                 borderRadius: "0.5rem",
-                                                backgroundColor: "#1a1a2e",
-                                                minHeight: 0
+                                                backgroundColor: "#1a1a2e"
                                             }}
                                         >
                                             <table
@@ -3088,8 +3100,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                     width: "100%",
                                                     borderCollapse: "collapse",
                                                     color: "white",
-                                                    fontSize: "13px",
-                                                    marginTop: "-6px"
+                                                    fontSize: "13px"
                                                 }}
                                             >
                                                 {/* Transparent Sticky Header */}
@@ -3098,8 +3109,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                         position: "sticky",
                                                         top: 0,
                                                         zIndex: 1, // lower than dropdown
-                                                        background: "transparent",
-                                                        backdropFilter: "blur(1px)"
+                                                        background: "#1a1a2e" // solid, so rows scrolling under it don't show through
                                                     }}
                                                 >
                                                     <tr
