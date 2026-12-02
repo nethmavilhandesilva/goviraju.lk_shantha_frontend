@@ -2667,7 +2667,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                     )}
                 </div>
 
-                <div className="center-form flex flex-col" style={{ backgroundColor: '#111439ff', padding: '20px', borderRadius: '0.75rem', color: 'white', minHeight: '100vh', height: 'auto', boxSizing: 'border-box', gridColumnStart: 2, gridColumnEnd: 3 }}>
+                <div className="center-form flex flex-col" style={{ backgroundColor: '#111439ff', padding: '20px', borderRadius: '0.75rem', color: 'white', minHeight: '80.5vh', height: 'auto', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', gridColumnStart: 2, gridColumnEnd: 3 }}>
                     {currentUser?.role === 'Admin' ? (
                         <AdminView
                             ref={adminViewRef}
@@ -2677,7 +2677,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                             suppliers={suppliers}
                         />
                     ) : (
-                        <div className="pos-sales-view flex flex-col h-full">
+                        <div className="pos-sales-view flex flex-col h-full" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                             <div className="flex-shrink-0">
                                 <form onSubmit={handleSubmit} className="space-y-4">
                                     <div className="w-full flex justify-between items-center">
@@ -2985,7 +2985,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                             </div>
 
                             {/* MAIN TABLE SECTION - ONLY ONE INSTANCE */}
-                            <div className="flex-grow overflow-y-auto mt-1">
+                            {/* With no bill on screen, All Sales Records sits at the bottom of the panel, level with the sidebars */}
+                            <div className="flex-grow overflow-y-auto mt-1" style={displayedSales.length === 0 ? { flex: 1, display: 'flex', flexDirection: 'column' } : undefined}>
                                 {displayedSales.length > 0 ? (
                                     <>
                                         <table className="min-w-full border-gray-200 rounded-xl text-sm" style={{ backgroundColor: '#000000', color: 'white', borderCollapse: 'collapse', margin: '0px 0', width: '100%' }}>
@@ -3045,7 +3046,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                 ) : (
                                     <div
                                         style={{
-                                            marginTop: "40px",
+                                            marginTop: "auto",
+                                            paddingTop: "40px",
                                             display: "flex",
                                             flexDirection: "column"
                                         }}
@@ -3100,7 +3102,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                     width: "100%",
                                                     borderCollapse: "collapse",
                                                     color: "white",
-                                                    fontSize: "13px"
+                                                    fontSize: "13px",
+                                                    margin: 0 // App.css adds 90px above .center-form tables
                                                 }}
                                             >
                                                 {/* Transparent Sticky Header */}
