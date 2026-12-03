@@ -76,7 +76,8 @@ const ViewSupplierBill = () => {
     const advanceAmount = parseFloat(bill.advance_amount || 0);
     const totalsupplierSales = items.reduce((s, i) => s + (parseFloat(i.SupplierTotal) || 0), 0);
     const totalPacksSum = items.reduce((s, i) => s + (parseInt(i.packs) || 0), 0);
-    const totalCustomerPackCost = items.reduce((s, i) => s + (parseFloat(i.CustomerPackCost) || 0), 0);
+    // Pack cost is per pack (packs × cost), not once per record
+    const totalCustomerPackCost = items.reduce((s, i) => s + (parseInt(i.packs) || 0) * (parseFloat(i.CustomerPackCost) || 0), 0);
     const netPayable = totalsupplierSales - advanceAmount + totalCustomerPackCost;
     const date = new Date().toLocaleDateString('si-LK');
     const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });

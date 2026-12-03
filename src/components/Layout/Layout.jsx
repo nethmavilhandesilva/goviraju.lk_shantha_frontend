@@ -290,8 +290,12 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
             {!shouldHideNavbar && (
                 <nav className="navbar navbar-dark fixed-bottom layout-bottom-nav" style={{ backgroundColor: '#004d00', width: '100%', zIndex: 1030 }}>
                     <div className="container-fluid d-flex flex-nowrap justify-content-start align-items-center">
+                        {/* Not a login: "new-password" stops the browser filling a saved username into the
+                            page's other text boxes (such as the customer search) and its password in here */}
                         <input
                             type="password"
+                            name="bottom-nav-password"
+                            autoComplete="new-password"
                             placeholder="Enter password"
                             value={bottomPassword}
                             onChange={handleBottomPasswordChange}

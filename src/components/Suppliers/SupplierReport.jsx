@@ -1121,7 +1121,7 @@ const SupplierReport = () => {
         totalsupplierSales,
         totalSupplierPackCost,
         totalCusGross,
-        totalCustomerPackCost, // <-- NEW: Sum of CustomerPackCost
+        totalCustomerPackCost, // packs × pack cost, over all records
     } = useMemo(() => {
         let totalWeight = 0, totalsupplierSales = 0, totalCommission = 0, totalPacksSum = 0, totalSupplierPackCost = 0, totalCusGross = 0, totalCustomerPackCost = 0;
         const itemSummary = {};
@@ -1133,7 +1133,8 @@ const SupplierReport = () => {
             const SupplierTotal = parseFloat(record.SupplierTotal) || 0;
             const itemName = record.item_name || 'Unknown Item';
             const rowCusGross = (parseFloat(record?.total) || 0) - (parseFloat(record?.CustomerPackLabour) || 0);
-            const packCost = parseFloat(record?.CustomerPackCost) || 0; // <-- NEW: Get pack cost
+            // Pack cost is per pack: 3 packs at 40 = 120, a record with 0 packs adds nothing
+            const packCost = packs * (parseFloat(record?.CustomerPackCost) || 0);
 
             totalWeight += weight;
             totalsupplierSales += SupplierTotal;

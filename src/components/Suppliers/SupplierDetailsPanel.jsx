@@ -66,7 +66,7 @@ const SupplierDetailsPanel = ({
             totalsupplierSales += SupplierTotal;
             totalCommission += commission;
             totalPacksSum += packs;
-            totalSupplierPackCost += SupplierPackCost;
+            totalSupplierPackCost += packs * SupplierPackCost; // per pack, not once per record
 
             itemsHtmlArray.push(`
                 <tr style="font-size: 1.1em;">
