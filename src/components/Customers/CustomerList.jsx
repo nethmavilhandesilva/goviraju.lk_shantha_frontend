@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import { Link, useNavigate } from "react-router-dom";
 import CustomerForm from "./CustomerForm";
 import api from "../../api"; 
@@ -16,13 +17,14 @@ export default function CustomerList() {
 
   const fetchCustomers = async () => {
     try {
-      const res = await api.get("/customers");
-      setCustomers(res.data);
+      setCustomers(await getMaster("customers"));
     } catch (err) {
       console.error("Failed to fetch customers:", err);
     }
   };
 
+  // Cached list shows at once and updates whenever it is refreshed
+  useMasterSync("customers", setCustomers);
   useEffect(() => {
     fetchCustomers();
   }, []);

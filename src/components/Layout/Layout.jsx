@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { clearQueryCache } from '../../lib/queryClient';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import ItemReportModal from '../Itemrepo/ItemReportModal';
@@ -100,6 +101,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
     const handleLogout = () => {
         localStorage.removeItem('user');
         localStorage.removeItem('token');
+        clearQueryCache();
         // Redirect to hosted system login
         window.location.href = `${BASE_URL}/login`;
     };

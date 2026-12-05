@@ -11,6 +11,9 @@ import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n';
+import { useMaster, queryClient, salesKey } from '../../lib/queryClient';
+
+const EMPTY_LIST = [];
 
 const routes = {
     nextBillNo: "/sales/next-bill-no",
@@ -742,7 +745,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const printMode = propPrintMode || localPrintMode;
     const setPrintMode = propSetPrintMode || setLocalPrintMode;
     // True until the first load of sales data finishes (drives the records table's loading row)
-    const [isLoadingAllSales, setIsLoadingAllSales] = useState(true);
+    // Open sales already in memory (from the last visit to this screen) show at once while they refresh
+    const [cachedOpenSales] = useState(() => queryClient.getQueryData(salesKey));
+    const [isLoadingAllSales, setIsLoadingAllSales] = useState(!cachedOpenSales);
     // Last printed bill's final total, persisted in localStorage so it survives reloads/navigation
     // Bill waiting in the app's own print window (F1): nothing is marked printed until Print
     const [printJob, setPrintJob] = useState(null);
@@ -773,10 +778,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const pendingSaveRequestsRef = useRef([]);
 
     const [state, setState] = useState({
-        allSales: [], selectedPrintedCustomer: null, selectedUnprintedCustomer: null, editingSaleId: null,
+        allSales: cachedOpenSales || [], selectedPrintedCustomer: null, selectedUnprintedCustomer: null, editingSaleId: null,
         searchQueries: { printed: "", unprinted: "", farmerPrinted: "", farmerUnprinted: "" }, errors: {}, loanAmount: 0, isManualClear: false,
         isSubmitting: false, formData: initialFormData, packCost: 0, customerSearchInput: "", itemSearchInput: "",
-        supplierSearchInput: "", currentBillNo: null, isLoading: false, customers: [], items: [], suppliers: [],
+        supplierSearchInput: "", currentBillNo: null, isLoading: false,
         forceUpdate: null, windowFocused: null, isPrinting: false, billSize: '3inch', priceManuallyChanged: false,
         gridPricePerKg: "", selectedSaleForBreakdown: null, showSavePhoneButton: false, isTelephoneValid: false,
         currentUser: null, bulkUpdateCustomerCode: "",
@@ -787,9 +792,21 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const updateState = (updates) => setState(prev => ({ ...prev, ...updates }));
 
     const { allSales, customerSearchInput, selectedPrintedCustomer, selectedUnprintedCustomer, editingSaleId,
-        searchQueries, errors, loanAmount, isManualClear, formData, packCost, isLoading, customers,
-        items, suppliers, isPrinting, billSize, gridPricePerKg, selectedSaleForBreakdown, currentUser,
+        searchQueries, errors, loanAmount, isManualClear, formData, packCost, isLoading, isPrinting, billSize, gridPricePerKg, selectedSaleForBreakdown, currentUser,
     } = state;
+
+    // Customers, items and suppliers come from the shared TanStack Query cache: shown at once from
+    // the cache (also after a reload) and refreshed in the background; any change made anywhere
+    // in the app refreshes them.
+    const { data: customers = EMPTY_LIST } = useMaster('customers');
+    const { data: items = EMPTY_LIST } = useMaster('items');
+    const { data: suppliers = EMPTY_LIST } = useMaster('suppliers');
+
+    // Keep the open sales list in the in-memory cache so coming back to this screen is instant
+    useEffect(() => {
+        const saved = allSales.filter(s => !s._pending);
+        queryClient.setQueryData(salesKey, saved);
+    }, [allSales]);
 
     // --- Single source of truth for the sales list ---
     // allSalesRef always holds the latest list, even between a setState and the next render,
@@ -1193,18 +1210,13 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const fetchInitialData = async () => {
         try {
             const userData = JSON.parse(localStorage.getItem('user'));
-            const [resSales, resCustomers, resItems, resSuppliers] = await Promise.all([
-                api.get(routes.sales), api.get(routes.customers), api.get(routes.items), api.get(routes.suppliers)
-            ]);
+            // Customers, items and suppliers are loaded by useMaster (cached); only sales here
+            const resSales = await api.get(routes.sales);
             const salesData = resSales.data.data || resSales.data.sales || resSales.data || [];
-            const customersData = resCustomers.data.data || resCustomers.data.customers || resCustomers.data || [];
-            const itemsData = resItems.data.data || resItems.data.items || resItems.data || [];
-            const suppliersData = resSuppliers.data.data || resSuppliers.data.suppliers || resSuppliers.data || [];
-            commitAllSales(Array.isArray(salesData) ? salesData : []);
+            const pendingRows = allSalesRef.current.filter(s => s._pending);
+            const fresh = Array.isArray(salesData) ? salesData : [];
+            commitAllSales(pendingRows.length ? [...fresh, ...pendingRows] : fresh);
             updateState({
-                customers: customersData,
-                items: itemsData,
-                suppliers: suppliersData,
                 isLoading: false,
                 currentUser: userData
             });

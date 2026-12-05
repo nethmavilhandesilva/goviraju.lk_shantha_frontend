@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { getMaster } from '../../lib/queryClient';
 import api from '../../api';
 import { Link } from 'react-router-dom';
 import CommissionForm from './CommissionForm';
@@ -30,8 +31,7 @@ const CommissionPage = () => {
     const fetchSupplierOptions = async () => {
         setLoadingSuppliers(true);
         try {
-            const res = await api.get('/suppliers');
-            setSupplierOptions(res.data.map(s => ({ code: s.supplier_code || s.code, name: s.supplier_name || s.name })));
+            setSupplierOptions((await getMaster('suppliers')).map(s => ({ code: s.supplier_code || s.code, name: s.supplier_name || s.name })));
         } finally {
             setLoadingSuppliers(false);
         }

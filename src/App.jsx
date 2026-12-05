@@ -1,42 +1,42 @@
 // src/App.jsx 
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 // Import All Components
-import CustomerList from './components/Customers/CustomerList';
-import CustomerForm from './components/Customers/CustomerForm';
-import ItemList from './components/Items/ItemList';
-import CreateItem from './components/Items/CreateItem';
-import EditItem from './components/Items/EditItem';
-import SupplierList from './components/Suppliers/SupplierList';
-import CreateSupplier from './components/Suppliers/CreateSupplier';
-import EditSupplier from './components/Suppliers/EditSupplier';
-import GrnList from './components/Grn/GrnList';
-import CreateGrn from './components/Grn/CreateGrn';
-import EditGrn from './components/Grn/EditGrn';
-import LoanManager from './components/LoanManager/LoanManager'; 
-import GrnEntryForm from './components/Grn/GrnEntryForm';
-import Dashboard from './components/Dashboard/Dashboard';
+const CustomerList = lazy(() => import('./components/Customers/CustomerList'));
+const CustomerForm = lazy(() => import('./components/Customers/CustomerForm'));
+const ItemList = lazy(() => import('./components/Items/ItemList'));
+const CreateItem = lazy(() => import('./components/Items/CreateItem'));
+const EditItem = lazy(() => import('./components/Items/EditItem'));
+const SupplierList = lazy(() => import('./components/Suppliers/SupplierList'));
+const CreateSupplier = lazy(() => import('./components/Suppliers/CreateSupplier'));
+const EditSupplier = lazy(() => import('./components/Suppliers/EditSupplier'));
+const GrnList = lazy(() => import('./components/Grn/GrnList'));
+const CreateGrn = lazy(() => import('./components/Grn/CreateGrn'));
+const EditGrn = lazy(() => import('./components/Grn/EditGrn'));
+const LoanManager = lazy(() => import('./components/LoanManager/LoanManager'));
+const GrnEntryForm = lazy(() => import('./components/Grn/GrnEntryForm'));
+const Dashboard = lazy(() => import('./components/Dashboard/Dashboard'));
 import LoginPage from './components/Auth/LoginPage';
-import RegisterPage from './components/Auth/RegisterPage';
-import LoanReportView from './components/LoanReport/LoanReportView';
+const RegisterPage = lazy(() => import('./components/Auth/RegisterPage'));
+const LoanReportView = lazy(() => import('./components/LoanReport/LoanReportView'));
 import SalesEntry from './components/SalesEntry/SalesEntry';
-import SupplierReport from './components/Suppliers/SupplierReport';
-import SupplierDetailsModal from './components/Suppliers/SupplierDetailsModal';
-import CommissionPage from './components/Commission/CommissionPage';
-import SupplierProfitReport from './components/Suppliers/SupplierProfitReport';
-import FinancialReport from './components/Reports/FinancialReport';
-import LoanReportManager from './components/LoanManager/LoanReportManager';
-import SupplierReport2 from './components/Reports/supplierfinalreport';
-import PrintedSalesReport from './components/Reports/PrintedSalesReport';
-import SalesReport from './components/Reports/SalesReport2';
-import PublicBill from './pages/PublicBill';
-import SupplierdobReport from './components/Suppliers/SupplierdobReport';
-import ViewSupplierBill from './pages/ViewSupplierBill';
-import FarmerLoanManager from './components/LoanManager/FarmerLoanManager';
-import SupplierReportPrinted from './components/Suppliers/SupplierReportPrinted';
-import SupplierLoanReport from './components/Reports/SupplierLoanReport'; 
-import SupplierFinalReport from './components/Reports/SupplierFullReport';
+const SupplierReport = lazy(() => import('./components/Suppliers/SupplierReport'));
+const SupplierDetailsModal = lazy(() => import('./components/Suppliers/SupplierDetailsModal'));
+const CommissionPage = lazy(() => import('./components/Commission/CommissionPage'));
+const SupplierProfitReport = lazy(() => import('./components/Suppliers/SupplierProfitReport'));
+const FinancialReport = lazy(() => import('./components/Reports/FinancialReport'));
+const LoanReportManager = lazy(() => import('./components/LoanManager/LoanReportManager'));
+const SupplierReport2 = lazy(() => import('./components/Reports/supplierfinalreport'));
+const PrintedSalesReport = lazy(() => import('./components/Reports/PrintedSalesReport'));
+const SalesReport = lazy(() => import('./components/Reports/SalesReport2'));
+const PublicBill = lazy(() => import('./pages/PublicBill'));
+const SupplierdobReport = lazy(() => import('./components/Suppliers/SupplierdobReport'));
+const ViewSupplierBill = lazy(() => import('./pages/ViewSupplierBill'));
+const FarmerLoanManager = lazy(() => import('./components/LoanManager/FarmerLoanManager'));
+const SupplierReportPrinted = lazy(() => import('./components/Suppliers/SupplierReportPrinted'));
+const SupplierLoanReport = lazy(() => import('./components/Reports/SupplierLoanReport'));
+const SupplierFinalReport = lazy(() => import('./components/Reports/SupplierFullReport'));
 import { APP_BASE } from './config/paths';
 
 // Import Layout
@@ -70,6 +70,8 @@ export default function App() {
 
     return (
         <BrowserRouter basename={basename}>
+            {/* Screens other than billing load only when they are first opened */}
+            <Suspense fallback={<div style={{ padding: 20, textAlign: 'center' }}>Loading...</div>}>
             <Routes>
                 {/* 🔒 Auth Routes: Login and Register are public */}
                 <Route path="/login" element={<LoginPage />} />
@@ -556,6 +558,7 @@ export default function App() {
                 {/* ❌ Fallback route: Redirect all unknown paths to the main dashboard */}
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
         </BrowserRouter>
     );
 }

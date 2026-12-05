@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import Select from 'react-select';
 import api from '../../api';
 import Sidebar from '../Sidebar';
@@ -26,15 +27,13 @@ const FarmerLoanManager = () => {
 
     const isCheque = form.settling_way === 'cheque';
 
+    const toFarmerOptions = (list) => list.map(f => ({ value: f.code, label: `${f.code} - ${f.name}` }));
+    useMasterSync('suppliers', (list) => setFarmers(toFarmerOptions(list)));
+
     // Fetch Farmers for dropdown
     const fetchFarmers = useCallback(async () => {
         try {
-            const { data } = await api.get('/suppliers'); 
-            const formatted = data.map(f => ({
-                value: f.code,
-                label: `${f.code} - ${f.name}`
-            }));
-            setFarmers(formatted);
+            setFarmers(toFarmerOptions(await getMaster('suppliers')));
         } catch (error) {
             console.error('Error fetching farmers:', error);
         }

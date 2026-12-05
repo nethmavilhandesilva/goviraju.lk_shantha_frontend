@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import api from '../../api'; // ← Use global axios instance
 import { Link, useNavigate } from 'react-router-dom';
 import { APP_BASE, STORAGE_URL as BACKEND_STORAGE_URL } from '../../config/paths';
@@ -18,10 +19,11 @@ const SupplierList = () => {
     loadSuppliers();
   }, []);
 
+  useMasterSync('suppliers', (list) => { setSuppliers(list); setLoading(false); });
+
   const loadSuppliers = async () => {
     try {
-      const response = await api.get('/suppliers');
-      setSuppliers(response.data);
+      setSuppliers(await getMaster('suppliers'));
     } catch (error) {
       console.error('Error loading suppliers:', error);
       setMessage('Error loading suppliers');

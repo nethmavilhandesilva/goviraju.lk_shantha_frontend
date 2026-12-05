@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import api from '../../api';
 import { Link, useNavigate } from 'react-router-dom';
 import { APP_BASE } from '../../config/paths';
@@ -15,16 +16,14 @@ const ItemList = () => {
         loadItems();
     }, []);
 
+    // Sorted copy (the cached list itself must not be reordered)
+    const sortItems = (list) => [...list].sort((a, b) => String(a.no).localeCompare(String(b.no)));
+    useMasterSync('items', (list) => { setItems(sortItems(list)); setLoading(false); });
+
     // 🔹 LOAD + SORT ITEMS A → Z BY item.no
     const loadItems = async () => {
         try {
-            const response = await api.get('/items');
-
-            const sortedItems = response.data.sort((a, b) =>
-                a.no.localeCompare(b.no)
-            );
-
-            setItems(sortedItems);
+            setItems(sortItems(await getMaster('items')));
         } catch (error) {
             console.error('Error loading items:', error);
             setMessage('Error loading items');

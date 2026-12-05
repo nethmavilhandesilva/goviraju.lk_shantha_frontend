@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import CreatableSelect from 'react-select/creatable'; 
 import api from '../../api';
 import Sidebar from '../Sidebar';
@@ -71,10 +72,12 @@ const LoanManager = () => {
     const isIncomeOrExpense = form.loan_type === 'ingoing' || form.loan_type === 'outgoing';
     const isExpense = form.loan_type === 'outgoing';
 
+    useMasterSync('customers', setCustomersRaw);
+    useMasterSync('suppliers', setSuppliersRaw);
+
     const fetchCustomers = useCallback(async () => {
         try {
-            const { data } = await api.get('/customers');
-            setCustomersRaw(data);
+            setCustomersRaw(await getMaster('customers'));
         } catch (error) {
             console.error('Error fetching customers:', error);
         }
@@ -82,8 +85,7 @@ const LoanManager = () => {
 
     const fetchSuppliers = useCallback(async () => {
         try {
-            const { data } = await api.get('/suppliers');
-            setSuppliersRaw(Array.isArray(data) ? data : (data?.data || []));
+            setSuppliersRaw(await getMaster('suppliers'));
         } catch (error) {
             console.error('Error fetching suppliers:', error);
         }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { clearQueryCache } from '../lib/queryClient';
 import { Link, useLocation } from 'react-router-dom';
 import { APP_BASE } from '../config/paths';
 import { tr } from '../i18n';
@@ -9,6 +10,7 @@ const Sidebar = () => {
     const handleLogout = () => {
         localStorage.removeItem('user');
         localStorage.removeItem('token');
+        clearQueryCache();
         window.location.href = `${APP_BASE}/login`;
     };
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { getMaster, useMasterSync } from '../../lib/queryClient';
 import api from '../../api'; // Your centralized axios instance
 import Sidebar from '../Sidebar'; // Adjust path if necessary
 import { SHOP_NAME } from '../../config/shop';
@@ -20,12 +21,13 @@ const LoanReportManager = () => {
 
     const correctPassword = 'nethma123';
 
+    useMasterSync('customers', setCustomers);
+
     // 1. Fetch customers on mount
     useEffect(() => {
         const fetchCustomers = async () => {
             try {
-                const response = await api.get('/customers'); 
-                setCustomers(response.data);
+                setCustomers(await getMaster('customers'));
             } catch (err) {
                 console.error("Error fetching customers", err);
             }
