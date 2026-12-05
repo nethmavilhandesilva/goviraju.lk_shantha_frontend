@@ -115,8 +115,8 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
             .cust-bill tr > :last-child { padding-right: var(--cb-inset); }
             .cust-bill .cb-head th { border-top: 1px solid #000; border-bottom: 1px solid #000; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
             .cust-bill .cb-item { page-break-inside: avoid; break-inside: avoid; }
-            .cust-bill .cb-item-name { padding-top: 4px; font-size: 16px; }
-            .cust-bill .cb-item-values td { padding-top: 1px; padding-bottom: 3px; font-size: 13px; white-space: nowrap; }
+            .cust-bill .cb-item-name { padding-top: 2px; font-size: 16px; line-height: 1.2; }
+            .cust-bill .cb-item-values td { padding-top: 0; padding-bottom: 1px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
             .cust-bill .cb-item-values td:first-child { padding-left: 24px; }
             .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }
             .cust-bill .cb-totals td { padding: 2px 0; vertical-align: middle; }
@@ -254,9 +254,9 @@ export const SupplierThermalBillHTML = ({ supplierCode, billNo, lines = [], tota
             .sup-bill2 .sb-head1 th { border-top: 1px solid #000; padding-top: 2px; font-size: 14px; }
             .sup-bill2 .sb-head2 th { border-bottom: 1px solid #000; padding-bottom: 3px; font-size: 14px; }
             .sup-bill2 .sb-item { page-break-inside: avoid; break-inside: avoid; }
-            .sup-bill2 .sb-item-name { padding-top: 5px; font-size: 18px; white-space: nowrap; overflow: hidden; }
-            .sup-bill2 .sb-code { padding-top: 5px; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
-            .sup-bill2 .sb-item-values td { padding-top: 1px; padding-bottom: 3px; font-size: 16px; white-space: nowrap; }
+            .sup-bill2 .sb-item-name { padding-top: 2px; font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+            .sup-bill2 .sb-code { padding-top: 2px; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
+            .sup-bill2 .sb-item-values td { padding-top: 0; padding-bottom: 1px; font-size: 16px; line-height: 1.2; white-space: nowrap; }
             .sup-bill2 .sb-item-values td + td { padding-left: 4px; }
             .sup-bill2 .sb-item-values td.sb-long { font-size: 13px; }
             .sup-bill2 .sb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--sb-inset); }

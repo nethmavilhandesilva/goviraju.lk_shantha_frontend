@@ -17,6 +17,7 @@ const EMPTY_LIST = [];
 
 const routes = {
     nextBillNo: "/sales/next-bill-no",
+    emailBill: "/sales/email-bill",
     markPrinted: "/sales/mark-printed",
     confirmPrint: "/sales/confirm-print",
     cancelPrint: "/sales/cancel-print",
@@ -2553,7 +2554,18 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             // in the background), then send the bill straight to the printer — nothing else
             // stands between the server's bill number and the printout.
             speakSinhalaBillTotal(billFinalTotal);
-            const printDone = printHtml(job.buildReceipt(billNo));
+            const printedHtml = job.buildReceipt(billNo);
+            const printDone = printHtml(printedHtml);
+
+            // Email a copy of exactly this bill. Not awaited: the server answers at once and sends
+            // the mail afterwards, and a failure here never affects printing or the screen.
+            api.post(routes.emailBill, {
+                bill_no: String(billNo),
+                customer_code: job.customerCode,
+                customer_name: customerName,
+                total: billFinalTotal,
+                html: printedHtml,
+            }).catch(err => console.warn("Bill email copy failed:", err?.message || err));
 
             // Update local state immediately (no page reload), merged against the latest list
             // so it doesn't clobber any save that resolved meanwhile.
