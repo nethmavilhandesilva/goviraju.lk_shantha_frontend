@@ -46,7 +46,8 @@ export default function SupplierProfitReport() {
 
                 const sanitized = data.map(item => ({
                     supplier_code: item.supplier_code || "UNKNOWN",
-                    total_profit: Number(item.total_profit ?? 0)
+                    total_profit: Number(item.total_profit ?? 0),
+                    total_kuliya: Number(item.total_kuliya ?? 0)
                 }));
 
                 setProfitReport(sanitized);
@@ -140,6 +141,7 @@ export default function SupplierProfitReport() {
                             <tr>
                                 <th style={tableHeaderStyle}>Supplier Code</th>
                                 <th style={tableHeaderStyle}>Total Profit (Rs.)</th>
+                                <th style={tableHeaderStyle}>{tr("කුලිය")} / Kuliya (Rs.)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -151,6 +153,9 @@ export default function SupplierProfitReport() {
                                     <td style={{ padding: "10px", borderBottom: "1px solid #eee" }}>
                                         Rs. {item.total_profit.toFixed(2)}
                                     </td>
+                                    <td style={{ padding: "10px", borderBottom: "1px solid #eee" }}>
+                                        Rs. {item.total_kuliya.toFixed(2)}
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -159,6 +164,9 @@ export default function SupplierProfitReport() {
                                 <td style={{ padding: "12px 10px" }}>{tr("මුළු එකතුව (Total)")}</td>
                                 <td style={{ padding: "12px 10px" }}>
                                     Rs. {filteredProfitReport.reduce((sum, item) => sum + item.total_profit, 0).toFixed(2)}
+                                </td>
+                                <td style={{ padding: "12px 10px" }}>
+                                    Rs. {filteredProfitReport.reduce((sum, item) => sum + item.total_kuliya, 0).toFixed(2)}
                                 </td>
                             </tr>
                         </tfoot>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { SupplierThermalBillHTML } from '../BillTemplates';
 import api from "../../api";
 import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../../config/shop';
@@ -1558,189 +1559,48 @@ const SupplierReport = () => {
     }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalWeight, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled]);
 
     const getBillContent = useCallback((currentBillNo) => {
-        const date = new Date().toLocaleDateString('si-LK');
-        const mobile = SHOP_PHONE;
-        const is4Inch = billSize === '4inch';
-        const receiptMaxWidth = is4Inch ? '4in' : '350px';
-        const fontSizeBody = '18px';
-        const fontSizeHeader = '18px';
-        const fontSizeTotal = '28px';
-
-        // 🚀 NEW: Calculation for Loan/Partial Payment
+        // Amounts are worked out exactly as before; only the layout is shared (SupplierThermalBillHTML)
         const paidAmountValue = parseFloat(payingAmount) || 0;
         const remainingAfterPayment = totalsupplierSales - paidAmountValue;
-
-        const colGroups = `
-    <colgroup>
-        <col style="width:32%;"> 
-        <col style="width:21%;">
-        <col style="width:21%;">
-        <col style="width:26%;">
-    </colgroup>`;
-
-        const formatNumber = (value, maxDecimals = 3) => {
-            if (typeof value !== 'number' && typeof value !== 'string') return '0';
-            const number = parseFloat(value);
-            if (isNaN(number)) return '0';
-            if (Number.isInteger(number)) return number.toLocaleString('en-US');
-            const parts = number.toFixed(maxDecimals).replace(/\.?0+$/, '').split('.');
-            const wholePart = parseInt(parts[0]).toLocaleString('en-US');
-            return parts[1] ? `${wholePart}.${parts[1]}` : wholePart;
-        };
-
-        const billLines = isBulkPrintEnabled ? combineSupplierBillLines(supplierDetails) : supplierDetails;
-        const detailedItemsHtml = billLines.map(record => {
-            const weight = parseFloat(record.weight) || 0;
-            const packs = parseInt(record.packs) || 0;
-            const price = parseFloat(record.SupplierPricePerKg) || 0;
-            const total = parseFloat(record.SupplierTotal) || 0;
-            const itemName = record.item_name || '';
-            const customerCode = record.customer_code?.toUpperCase() || '';
-
-            return `
-        <tr style="font-size:${fontSizeBody}; font-weight:bold; vertical-align: bottom;">
-            <td style="text-align:left; padding:10px 0; white-space: nowrap;">${itemName}<br>${formatNumber(packs)}</td>
-            <td style="text-align:right; padding:10px 2px; position: relative; left: -70px;">${formatNumber(weight.toFixed(2))}</td>
-            <td style="text-align:right; padding:10px 2px; position: relative; left: -65px;">${formatNumber(price.toFixed(2))}</td>
-            <td style="padding:10px 0; display:flex; flex-direction:column; align-items:flex-end;">
-                <div style="font-size:25px; white-space:nowrap;">${customerCode}</div>
-                <div style="font-weight:900; white-space:nowrap;">${formatNumber(total.toFixed(2))}</div>
-            </td>
-          </tr>`;
-        }).join("");
-
-        const summaryEntries = Object.entries(itemSummaryData);
-        let itemSummaryHtml = '';
-        for (let i = 0; i < summaryEntries.length; i += 2) {
-            const [name1, d1] = summaryEntries[i];
-            const [name2, d2] = summaryEntries[i + 1] || [null, null];
-            const text1 = `${name1}:${formatNumber(d1.totalWeight)}/${formatNumber(d1.totalPacks)}`;
-            const text2 = d2 ? `${name2}:${formatNumber(d2.totalWeight)}/${formatNumber(d2.totalPacks)}` : '';
-            itemSummaryHtml += `<tr><td style="padding:6px; width:50%; font-weight:bold; white-space:nowrap; font-size:14px;">${text1}</td><td style="padding:6px; width:50%; font-weight:bold; white-space:nowrap; font-size:14px;">${text2}</td></tr>`;
-        }
-
-        // 🚀 CALCULATION FOR FINAL NET AMOUNT
         // We subtract both Advance and any current payment made
         const netPayable = totalsupplierSales - advanceAmount - paidAmountValue + totalCustomerPackCost;
+
+        const billLines = isBulkPrintEnabled ? combineSupplierBillLines(supplierDetails) : supplierDetails;
+        const bill = SupplierThermalBillHTML({
+            supplierCode: selectedSupplier,
+            billNo: currentBillNo,
+            wide: billSize === '4inch',
+            lines: billLines.map(r => ({
+                itemName: r.item_name, packs: parseInt(r.packs) || 0, weight: parseFloat(r.weight) || 0,
+                price: parseFloat(r.SupplierPricePerKg) || 0, total: parseFloat(r.SupplierTotal) || 0, customerCode: r.customer_code,
+            })),
+            totalPacks: totalPacksSum,
+            totalSales: totalsupplierSales,
+            rows: [
+                { label: tr("මෙම බිලට මුළු අගය:"), amount: totalsupplierSales, underline: true },
+                { label: tr("මලු වියදම:"), amount: totalCustomerPackCost },
+                ...(paidAmountValue > 0 ? [
+                    { label: tr("ගෙවූ මුදල (Paid):"), amount: paidAmountValue, minus: true },
+                    { label: tr("ඉතිරි මුදල (Remaining):"), amount: remainingAfterPayment },
+                ] : []),
+                { label: tr("අත්තිකාරම්"), amount: advanceAmount, minus: true },
+                { label: tr("ශුද්ධ ඉතිරි ශේෂය:"), amount: netPayable, grand: true },
+                ...(farmerLoanTotal !== 0 ? [{ label: tr("පෙර ණය:"), amount: Math.abs(farmerLoanTotal) }] : []),
+            ],
+            summary: Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks })),
+        });
 
         return `
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <style>
-    @page {
-        size: 80mm auto;
-        margin: 0mm;
-    }
-    @media print {
-        body {
-            margin: 0;
-            padding: 0;
-        }
-        html, body {
-            width: 80mm;
-            margin: 0;
-            padding: 0;
-        }
-        div, table, tr, td, tbody, thead, tfoot {
-            page-break-inside: avoid;
-            page-break-after: avoid;
-            page-break-before: avoid;
-        }
-    }
+    @page { size: 80mm auto; margin: 0mm; }
+    @media print { html, body { margin: 0; padding: 0; } }
 </style>
 </head>
-<body>
-<style>.sup-bill, .sup-bill * { font-weight: bold !important; -webkit-text-stroke: 0.35px #000; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>
-<div class="sup-bill" style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; font-family:'Courier New', monospace; color:#000; background:#fff;">
-    <div style="text-align:center; font-weight:bold;">
-        <div style="font-size:24px;">${SHOP_NAME}</div>
-        <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin:12px 0;">
-            <span style="border:2.5px solid #000; padding:5px 12px; font-size:22px; white-space:nowrap;">${SHOP_STALL_NO}</span>
-            <div style="font-size:18px;">${tr("ගොවියා:")} <span style="border:2.5px solid #000; padding:5px 10px; font-size:22px;">${selectedSupplier}</span></div>
-        </div>
-      <div style="font-size:16px; white-space: nowrap;">${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}</div>
-    </div>
-    <div style="font-size:19px; margin-top:10px; padding:0 5px;">
-        <div style="font-weight: bold;">${tr("දුර:")}${mobile}</div>
-        <div style="display:flex; justify-content:space-between; margin-top:3px;">
-            <span>${tr("බිල් අංකය:")}${currentBillNo}</span>
-            <span>${tr("දිනය:")}${date}</span>
-        </div>
-    </div>
-    <hr style="border:none; border-top:2.5px solid #000; margin:10px 0;">
-    <table style="width:100%; border-collapse:collapse; font-size:${fontSizeBody}; table-layout: fixed;">
-        ${colGroups}
-        <thead>
-            <tr style="border-bottom:2.5px solid #000; font-weight:bold;">
-                <th style="text-align:left; padding-bottom:8px; font-size:${fontSizeHeader};">${tr("වර්ගය")}<br>${tr("මලු")}</th>
-                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -50px; top: 24px;"> ${tr("කිලෝ")} </th>
-                 <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader}; position: relative; left: -45px; top: 24px;">${tr("මිල")}</th>
-                <th style="text-align:right; padding-bottom:8px; font-size:${fontSizeHeader};">${tr("කේතය")}<br>${tr("අගය")}</th>
-              </tr>
-        </thead>
-        <tbody>${detailedItemsHtml}</tbody>
-        <tfoot>
-            <tr style="border-top:2.5px solid #000; font-weight:bold;">
-                <td style="padding-top:12px; font-size:${fontSizeTotal};">${formatNumber(totalPacksSum)}</td>
-                <td colspan="3" style="padding-top:12px; font-size:${fontSizeTotal};"><div style="text-align:right; float:right; white-space:nowrap;">${(totalsupplierSales.toFixed(2))}</div></td>
-              </tr>
-        </tfoot>
-      </table>
-
-    <table style="width:100%; margin-top:20px; font-weight:bold; font-size:22px; padding:0 5px;">
-         <tr>
-          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr("මෙම බිලට මුළු අගය:")}</td>
-          <td style="text-align:right;"><span style="border-bottom:2px solid #000; font-size:${fontSizeTotal}; padding:5px 10px;">${(totalsupplierSales.toFixed(2))}</span></td>
-         </tr>
-        <tr>
-          <td style="font-size:15px; white-space:nowrap; position:relative; left:-15px;">${tr("මලු වියදම:")}</td>
-          <td style="text-align:right;"><span style="font-size:${fontSizeTotal}; padding:5px 10px;">${totalCustomerPackCost.toFixed(2)}</span></td>
-        </tr>
-        
-        ${paidAmountValue > 0 ? `
-        <tr style="font-size:18px;">
-            <td style="font-size:15px; padding-top:10px;">${tr("ගෙවූ මුදල (Paid):")}</td>
-            <td style="text-align:right; padding-top:10px; color:#000;">
-                - ${paidAmountValue.toFixed(2)}
-              </td>
-          </tr>
-        <tr style="font-size:18px;">
-            <td style="font-size:15px; padding-top:5px;">${tr("ඉතිරි මුදල (Remaining):")}</td>
-            <td style="text-align:right; padding-top:5px; color:#000;">
-                ${remainingAfterPayment.toFixed(2)}
-              </td>
-          </tr>
-        <tr><td colspan="2" style="border-top:1px dashed #000; padding: 5px 0;"></td></tr>
-        ` : ''}
-
-        <tr style="font-size:18px;">
-          <td style="font-size:15px; padding-top:5px;">${tr("අත්තිකාරම්")}</td>
-          <td style="text-align:right; padding-top:5px; color:#000;">
-            - ${advanceAmount.toFixed(2)}
-           </td>
-          </tr>
-
-        <tr style="font-weight:900;">
-          <td style="font-size:18px; padding-top:10px;">${tr("ශුද්ධ ඉතිරි ශේෂය:")}</td>
-          <td style="text-align:right; padding-top:10px;">
-            <span style="color:#000; font-size:${fontSizeTotal}; border-bottom:5px double #000; border-top:2px solid #000;">
-              ${netPayable.toFixed(2)}
-            </span>
-           </td>
-        </tr>
-        ${farmerLoanTotal !== 0 ? `
-        <tr>
-          <td style="font-size:18px; padding-top:10px;">${tr("පෙර ණය:")}</td>
-          <td style="text-align:right; font-size:20px; padding-top:10px;">
-            Rs. ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </td>
-        </tr>` : ''}
-    </table>
-
-    <div style="margin-top:25px; border-top:1px dashed #000; padding-top:10px;"><table style="width:100%; border-collapse:collapse; font-size:14px; text-align:center;">${itemSummaryHtml}</table></div>
-</div>
-</body>
+<body>${bill}</body>
 </html>`;
     }, [selectedSupplier, supplierDetails, totalPacksSum, totalsupplierSales, itemSummaryData, billSize, advanceAmount, payingAmount, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled]);
 

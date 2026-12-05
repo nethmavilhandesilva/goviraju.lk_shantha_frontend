@@ -176,6 +176,143 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
     </html>`;
 };
 
+/**
+ * Farmer (supplier) thermal bill, laid out like the customer bill: same width, fonts and insets.
+ * Returns a <style> + <div> fragment, so it can go inside any page or print document.
+ *
+ *   lines:   [{ itemName, packs, weight, price, total, customerCode }]
+ *   rows:    amounts under the table, in order: [{ label, amount, minus, underline, grand }]
+ *   summary: [{ name, weight, packs }]  -> "(වම්බටු 74/2)" line at the bottom
+ */
+export const SupplierThermalBillHTML = ({ supplierCode, billNo, lines = [], totalPacks = 0, totalSales = 0, rows = [], summary = [], wide = false }) => {
+    // 7837.5 -> "7,837.5", 55 -> "55" (up to 3 decimals, trailing zeros dropped)
+    const formatNumber = (value, maxDecimals = 3) => {
+        const number = parseFloat(value);
+        if (isNaN(number)) return '0';
+        return number.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals });
+    };
+    const formatTotal = (num) => (parseFloat(num) || 0).toFixed(2);
+
+    // Always DD/MM/YYYY and hh:mm AM/PM, whatever the computer's regional settings are
+    const now = new Date();
+    const date = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+    const hours12 = now.getHours() % 12 || 12;
+    const time = `${String(hours12).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} ${now.getHours() < 12 ? 'AM' : 'PM'}`;
+
+    const totalText = (l) => formatNumber((parseFloat(l.total) || 0).toFixed(2));
+    const itemsHtml = lines.map(l => `
+                <tbody class="sb-item">
+                    <tr class="sb-item-head">
+                        <td colspan="3" class="sb-item-name">${l.itemName || ''}</td>
+                        <td class="sb-code">${(l.customerCode || '').toUpperCase()}</td>
+                    </tr>
+                    <tr class="sb-item-values">
+                        <td>${formatNumber(l.packs)}</td>
+                        <td>${formatNumber(l.weight)}</td>
+                        <td>${formatNumber(l.price)}</td>
+                        <td${totalText(l).length > 9 ? ' class="sb-long"' : ''}>${totalText(l)}</td>
+                    </tr>
+                </tbody>`).join('');
+
+    const rowsHtml = rows.map(r => `
+                    <tr>
+                        <td class="sb-label">${r.label}</td>
+                        <td class="sb-amount${r.grand ? ' sb-grand' : ''}${r.underline ? ' sb-underline' : ''}">${r.minus ? '- ' : ''}${formatTotal(r.amount)}</td>
+                    </tr>`).join('');
+
+    const summaryHtml = summary
+        .map(s => `<span>(${s.name} ${formatNumber(s.weight)}/${formatNumber(s.packs)})</span>`)
+        .join(' ');
+
+    return `
+        <style>
+            .sup-bill2, .sup-bill2 * { margin: 0; padding: 0; box-sizing: border-box; }
+            .sup-bill2 {
+                --sb-inset: 8px;
+                --sb-digits: 'Times New Roman', 'Iskoola Pota', 'Nirmala UI', 'Noto Sans Sinhala', serif;
+                width: ${wide ? '100mm' : '72mm'}; max-width: 100%; margin: 0 auto; padding: 4px 2px; background: #fff; color: #000;
+                font-family: Arial, 'Iskoola Pota', 'Nirmala UI', 'Noto Sans Sinhala', sans-serif;
+                font-size: 15px; line-height: 1.35; text-align: left; font-weight: bold;
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+            .sup-bill2 .sb-shop { border-top: 2px solid #000; padding: 4px var(--sb-inset) 6px; font-size: 25px; white-space: nowrap; }
+            .sup-bill2 .sb-boxes, .sup-bill2 .sb-row { display: flex; justify-content: space-between; }
+            .sup-bill2 .sb-boxes { align-items: center; gap: 6px; padding: 0 var(--sb-inset) 4px; }
+            .sup-bill2 .sb-box { border: 1.5px solid #000; padding: 4px 6px; font-size: 22px; line-height: 1.2; text-align: center; white-space: nowrap; }
+            .sup-bill2 .sb-farmer { display: flex; align-items: center; gap: 4px; font-size: 15px; white-space: nowrap; }
+            .sup-bill2 .sb-farmer .sb-box { min-width: 70px; overflow-wrap: anywhere; white-space: normal; }
+            .sup-bill2 .sb-info { padding: 0 var(--sb-inset) 4px; }
+            .sup-bill2 .sb-address { font-style: italic; white-space: nowrap; font-size: 14px; }
+            .sup-bill2 .sb-row { align-items: baseline; gap: 6px; font-size: 13px; white-space: nowrap; padding: 2px 0; }
+            .sup-bill2 .sb-row b { font-family: var(--sb-digits); font-size: 15px; }
+            .sup-bill2 .sb-phone { font-family: var(--sb-digits); font-size: 15px; font-style: italic; }
+            .sup-bill2 table { width: 100%; border-collapse: collapse; table-layout: fixed; color: #000; background: #fff; }
+            .sup-bill2 td, .sup-bill2 th { border: 0; color: #000; background: #fff; vertical-align: bottom; text-align: right; font-weight: bold; }
+            .sup-bill2 thead { display: table-row-group; }
+            .sup-bill2 tr > :first-child { text-align: left; padding-left: var(--sb-inset); }
+            .sup-bill2 tr > :last-child { padding-right: var(--sb-inset); }
+            .sup-bill2 .sb-head1 th { border-top: 1px solid #000; padding-top: 2px; font-size: 14px; }
+            .sup-bill2 .sb-head2 th { border-bottom: 1px solid #000; padding-bottom: 3px; font-size: 14px; }
+            .sup-bill2 .sb-item { page-break-inside: avoid; break-inside: avoid; }
+            .sup-bill2 .sb-item-name { padding-top: 5px; font-size: 18px; white-space: nowrap; overflow: hidden; }
+            .sup-bill2 .sb-code { padding-top: 5px; font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
+            .sup-bill2 .sb-item-values td { padding-top: 1px; padding-bottom: 3px; font-size: 16px; white-space: nowrap; }
+            .sup-bill2 .sb-item-values td + td { padding-left: 4px; }
+            .sup-bill2 .sb-item-values td.sb-long { font-size: 13px; }
+            .sup-bill2 .sb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--sb-inset); }
+            .sup-bill2 .sb-totals td { padding: 3px 0; vertical-align: middle; }
+            .sup-bill2 .sb-totals .sb-packs { padding-left: 0; font-size: 20px; }
+            .sup-bill2 .sb-totals .sb-label { font-size: 14px; white-space: nowrap; }
+            .sup-bill2 .sb-totals .sb-amount { font-size: 19px; white-space: nowrap; }
+            .sup-bill2 .sb-totals .sb-sales { font-size: 21px; }
+            .sup-bill2 .sb-totals .sb-underline { border-bottom: 1px solid #000; }
+            .sup-bill2 .sb-totals .sb-grand { border-top: 1px solid #000; border-bottom: 4px double #000; font-size: 22px; padding-top: 4px; padding-bottom: 4px; }
+            .sup-bill2 .sb-summary { border-bottom: 1px solid #000; padding: 8px var(--sb-inset) 18px; font-family: var(--sb-digits); font-size: 14px; }
+            .sup-bill2 .sb-summary span { display: inline-block; margin-right: 6px; }
+        </style>
+        <div class="sup-bill2">
+            <div class="sb-shop">${SHOP_NAME}</div>
+            <div class="sb-boxes">
+                <div class="sb-box">${SHOP_STALL_NO}</div>
+                <div class="sb-farmer">${tr("ගොවියා:")} <span class="sb-box">${(supplierCode || '').toUpperCase()}</span></div>
+            </div>
+            <div class="sb-info">
+                <div class="sb-address">${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}</div>
+                <div class="sb-row">
+                    <span>${tr("බිල් අංකය")} <b>${billNo ?? ''}</b></span>
+                    <span>${tr("දිනය")} : <b>${date}</b></span>
+                </div>
+                <div class="sb-row">
+                    <span class="sb-phone">${tr("දුර:")} ${SHOP_PHONE}</span>
+                    <span>${tr("වේලාව")} : <b>${time}</b></span>
+                </div>
+            </div>
+
+            <table>
+                <colgroup><col style="width:18%;"><col style="width:23%;"><col style="width:23%;"><col style="width:36%;"></colgroup>
+                <thead>
+                    <tr class="sb-head1"><th colspan="3">${tr("වර්ගය")}</th><th>${tr("කේතය")}</th></tr>
+                    <tr class="sb-head2">
+                        <th>${tr("මලු")}</th>
+                        <th>${tr("කිලෝ")}</th>
+                        <th>${tr("මිල")}</th>
+                        <th>${tr("අගය")}</th>
+                    </tr>
+                </thead>${itemsHtml}
+            </table>
+
+            <div class="sb-totals-wrap"><table class="sb-totals">
+                <colgroup><col style="width:50%;"><col style="width:50%;"></colgroup>
+                <tbody>
+                    <tr><td class="sb-packs">${formatNumber(totalPacks)}</td><td class="sb-amount sb-sales">${formatTotal(totalSales)}</td></tr>
+                    ${rowsHtml}
+                </tbody>
+            </table></div>
+
+            <div class="sb-summary">${summaryHtml}</div>
+        </div>`;
+};
+
 // src/components/BillTemplates.jsx
 
 export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoanAmount = 0, billWidth = '98mm', topMargin = '10mm' }) => {
