@@ -13,6 +13,9 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
     // Always MM/DD/YYYY, whatever the computer's regional settings are
     const now = new Date();
     const date = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}/${now.getFullYear()}`;
+    // Printed time, always hh:mm AM/PM
+    const hours12 = now.getHours() % 12 || 12;
+    const time = `${String(hours12).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} ${now.getHours() < 12 ? 'AM' : 'PM'}`;
 
     const groupedById = new Map();
     salesData.forEach((s, index) => {
@@ -118,7 +121,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
             .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }
             .cust-bill .cb-totals td { padding: 2px 0; vertical-align: middle; }
             .cust-bill .cb-totals .cb-label { padding-left: 24px; font-size: 13px; white-space: nowrap; }
-            .cust-bill .cb-totals .cb-packs { padding-left: 76px; font-size: 14px; }
+            .cust-bill .cb-totals .cb-packs { padding-left: 16px; font-size: 14px; }
             .cust-bill .cb-totals .cb-amount { font-size: 17px; white-space: nowrap; }
             .cust-bill .cb-totals .cb-grand { border-top: 1px solid #000; border-bottom: 4px double #000; font-size: 20px; padding-top: 4px; padding-bottom: 4px; }
             .cust-bill .cb-summary { border-bottom: 1px solid #000; padding: 8px var(--cb-inset) 18px; font-family: var(--cb-digits); font-size: 13px; }
@@ -138,7 +141,10 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
                     <span>${tr("බිල් අංකය")} <b>${billNo}</b></span>
                     <span>${tr("දිනය")} : <b>${date}</b></span>
                 </div>
-                <div class="cb-phone">${tr("දුර:")} ${SHOP_PHONE}</div>
+                <div class="cb-bill-row">
+                    <span class="cb-phone">${tr("දුර:")} ${SHOP_PHONE}</span>
+                    <span>${tr("වේලාව")} : <b>${time}</b></span>
+                </div>
             </div>
 
             <table>
