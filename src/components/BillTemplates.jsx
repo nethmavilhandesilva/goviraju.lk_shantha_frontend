@@ -2,7 +2,8 @@ import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../config/shop';
 import { tr } from '../i18n';
 // src/components/BillTemplates.jsx
 
-export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmount = 0 }) => {
+// showSupplierCodes: put each record's supplier code above its value (used only for the emailed copy)
+export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmount = 0, showSupplierCodes = false }) => {
     // 9540 -> "9,540.00" (item rows)
     const formatAmount = (num) => (parseFloat(num) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     // 9540 -> "9540.00" (totals)
@@ -62,7 +63,9 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
     // Each record: item name on its own line, then packs / weight / price / value
     const itemsHtml = uniqueSalesData.map(s => `
                 <tbody class="cb-item">
-                    <tr><td colspan="4" class="cb-item-name">${s.item_name || ''}</td></tr>
+                    <tr>${showSupplierCodes
+                        ? `<td colspan="3" class="cb-item-name">${s.item_name || ''}</td><td class="cb-supplier">${(s.supplier_code || '').toUpperCase()}</td>`
+                        : `<td colspan="4" class="cb-item-name">${s.item_name || ''}</td>`}</tr>
                     <tr class="cb-item-values">
                         <td>${s.packs}</td>
                         <td>${formatAmount(s.weight)}</td>
@@ -116,6 +119,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
             .cust-bill .cb-head th { border-top: 1px solid #000; border-bottom: 1px solid #000; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
             .cust-bill .cb-item { page-break-inside: avoid; break-inside: avoid; }
             .cust-bill .cb-item-name { padding-top: 2px; font-size: 16px; line-height: 1.2; }
+            .cust-bill .cb-supplier { padding-top: 2px; font-size: 14px; line-height: 1.2; vertical-align: bottom; overflow-wrap: anywhere; }
             .cust-bill .cb-item-values td { padding-top: 0; padding-bottom: 1px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
             .cust-bill .cb-item-values td:first-child { padding-left: 24px; }
             .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }

@@ -2461,6 +2461,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const buildReceipt = (billNo) => (printMode === 'a4'
             ? buildA4ReceiptHTML(printData, billNo, customerName, mobile, currentLoan)
             : buildFullReceiptHTML(printData, billNo, customerName, mobile, currentLoan, billSize));
+        // Emailed copy: the same bill, with each record's supplier code above its value
+        const buildEmailCopy = (billNo) => (printMode === 'a4'
+            ? buildA4ReceiptHTML(printData, billNo, customerName, mobile, currentLoan)
+            : ThermalBillHTML({ salesData: printData, billNo, customerName, mobile, globalLoanAmount: currentLoan, billSize, showSupplierCodes: true }));
 
         // Open the app's own print window at once. A reprint already has its number; for a new
         // bill the next number is filled in as soon as the server answers.
@@ -2475,6 +2479,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             jobId,
             previewHtml: buildReceipt(existingBillNo || "..."),
             buildReceipt,
+            buildEmailCopy,
             customerCode,
             customerName,
             currentLoan,
@@ -2557,14 +2562,14 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             const printedHtml = job.buildReceipt(billNo);
             const printDone = printHtml(printedHtml);
 
-            // Email a copy of exactly this bill. Not awaited: the server answers at once and sends
+            // Email a copy of this bill (with supplier codes). Not awaited: the server answers at once and sends
             // the mail afterwards, and a failure here never affects printing or the screen.
             api.post(routes.emailBill, {
                 bill_no: String(billNo),
                 customer_code: job.customerCode,
                 customer_name: customerName,
                 total: billFinalTotal,
-                html: printedHtml,
+                html: job.buildEmailCopy(billNo),
             }).catch(err => console.warn("Bill email copy failed:", err?.message || err));
 
             // Update local state immediately (no page reload), merged against the latest list
