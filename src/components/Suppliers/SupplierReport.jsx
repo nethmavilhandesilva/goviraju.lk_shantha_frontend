@@ -1681,11 +1681,12 @@ const SupplierReport = () => {
             phoneNo,
             advanceAmount,
             supplierCode: selectedSupplier,
+            billTotal: totalsupplierSales,
             isA4,
             busy: false,
             error: '',
         });
-    }, [supplierDetails, selectedBillNo, isUnprintedBill, phoneNo, advanceAmount, selectedSupplier, getBillContent, getA4Content, printFormat]);
+    }, [supplierDetails, selectedBillNo, isUnprintedBill, phoneNo, advanceAmount, selectedSupplier, getBillContent, getA4Content, printFormat, totalsupplierSales]);
 
     // Cancel in the print window: nothing was marked, the bill stays unprinted
     const handleCancelPrintJob = () => {
@@ -1718,7 +1719,18 @@ const SupplierReport = () => {
         }
 
         // Straight to the printer
-        printHtml(job.buildDocument(finalBillNo));
+        const printedHtml = job.buildDocument(finalBillNo);
+        printHtml(printedHtml);
+
+        // Email a copy of exactly this bill. Not awaited: the server answers at once and sends
+        // the mail afterwards, and a failure here never affects printing or the screen.
+        api.post('/sales/email-bill', {
+            kind: 'supplier',
+            bill_no: String(finalBillNo),
+            customer_code: job.supplierCode,
+            total: job.billTotal,
+            html: printedHtml,
+        }).catch(err => console.warn('Supplier bill email copy failed:', err?.message || err));
 
         if (!job.isUnprinted && job.phoneNo) {
             // Reprint of an already printed bill: resend the SMS in the background — the
