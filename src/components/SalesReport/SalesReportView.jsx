@@ -45,6 +45,11 @@ const SalesReportView = ({ reportData, onClose }) => {
         fetchCompanyInfo();
     }, []);
 
+    // A bill is one customer's bill number. Records without a bill number are kept per customer
+    // (they used to share one key across all customers, so each one counted everyone's packs).
+    const packKey = (sale) => `${sale?.customer_code || 'Unknown Customer'}|${sale?.bill_no || 'No Bill'}`;
+    const packInfoFor = (sale) => sale?._packCostMap?.get(packKey(sale));
+
     // Function to identify which records should contribute to CustomerPackCost (Aggregation per Bill)
     const identifyPackCostRecords = (salesData) => {
         if (!salesData || !Array.isArray(salesData)) return new Map();
@@ -52,8 +57,9 @@ const SalesReportView = ({ reportData, onClose }) => {
         const billPackMap = new Map();
         
         salesData.forEach((sale) => {
-            const billNo = sale.bill_no;
-            const packCost = Number(sale.CustomerPackCost) || 0;
+            const billNo = packKey(sale);
+            // Bag charge is per pack: packs x pack cost (not the pack cost once per record)
+            const packCost = (Number(sale.packs) || 0) * (Number(sale.CustomerPackCost) || 0);
             
             if (!billPackMap.has(billNo)) {
                 billPackMap.set(billNo, {
@@ -84,8 +90,8 @@ const SalesReportView = ({ reportData, onClose }) => {
         const kuliya = Number(sale.Kuliya) || 0;
         let packCost = 0;
         
-        if (sale._packCostMap && sale._packCostMap.has(sale.bill_no)) {
-            const packInfo = sale._packCostMap.get(sale.bill_no);
+        const packInfo = packInfoFor(sale);
+        if (packInfo) {
             if (packInfo.firstItemId === sale.id) {
                 packCost = packInfo.totalPackCost;
             }
@@ -184,11 +190,8 @@ const SalesReportView = ({ reportData, onClose }) => {
     // Grand Total Logic (Including Weight, Kuliya, and Non-duplicated Pack Costs)
     const grandTotal = Object.values(groupedData).reduce((total, custBills) => {
         return total + Object.values(custBills).reduce((custSum, billSales) => {
-            const billNo = billSales[0]?.bill_no;
             let packCostForBill = 0;
-            if (billSales[0]?._packCostMap?.has(billNo)) {
-                packCostForBill = billSales[0]._packCostMap.get(billNo).totalPackCost;
-            }
+            packCostForBill = packInfoFor(billSales[0])?.totalPackCost || 0;
             const weightAndKuliyaTotal = billSales.reduce((sum, sale) => 
                 sum + ((Number(sale.weight) || 0) * (Number(sale.price_per_kg) || 0)) + (Number(sale.Kuliya) || 0), 0);
             
@@ -207,8 +210,7 @@ const SalesReportView = ({ reportData, onClose }) => {
 
         const salesHTML = Object.entries(groupedData).map(([customerCode, bills]) => {
             const customerTotal = Object.values(bills).reduce((custSum, billSales) => {
-                const billNo = billSales[0]?.bill_no;
-                let pCost = billSales[0]?._packCostMap?.has(billNo) ? billSales[0]._packCostMap.get(billNo).totalPackCost : 0;
+                let pCost = packInfoFor(billSales[0])?.totalPackCost || 0;
                 const wKTotal = billSales.reduce((sum, s) => sum + (Number(s.weight) * Number(s.price_per_kg) || 0) + (Number(s.Kuliya) || 0), 0);
                 return custSum + wKTotal + pCost;
             }, 0);
@@ -221,9 +223,9 @@ const SalesReportView = ({ reportData, onClose }) => {
 
                     ${Object.entries(bills).map(([billNo, sales]) => {
                         const weightKuliyaSum = sales.reduce((sum, s) => sum + (Number(s.weight) * Number(s.price_per_kg) || 0) + (Number(s.Kuliya) || 0), 0);
-                        let pCost = sales[0]?._packCostMap?.has(billNo) ? sales[0]._packCostMap.get(billNo).totalPackCost : 0;
+                        let pCost = packInfoFor(sales[0])?.totalPackCost || 0;
                         const billGrand = weightKuliyaSum + pCost;
-                        const firstItemId = sales[0]?._packCostMap?.get(billNo)?.firstItemId;
+                        const firstItemId = packInfoFor(sales[0])?.firstItemId;
 
                         return `
                             <div style="padding: 20px; border-bottom: 1px solid #e0e0e0;">
@@ -309,7 +311,7 @@ const SalesReportView = ({ reportData, onClose }) => {
         filteredData.forEach(sale => {
             const weightTotal = (Number(sale.weight) || 0) * (Number(sale.price_per_kg) || 0);
             const kuliya = Number(sale.Kuliya) || 0;
-            const pCostMap = sale._packCostMap?.get(sale.bill_no);
+            const pCostMap = packInfoFor(sale);
             const isFirst = pCostMap?.firstItemId === sale.id;
             const currentPackCost = isFirst ? pCostMap.totalPackCost : 0;
 
@@ -356,8 +358,7 @@ const SalesReportView = ({ reportData, onClose }) => {
                     ) : (
                         Object.entries(groupedData).map(([customerCode, bills]) => {
                             const customerTotal = Object.values(bills).reduce((custSum, billSales) => {
-                                const billNo = billSales[0]?.bill_no;
-                                let pCost = billSales[0]?._packCostMap?.get(billNo)?.totalPackCost || 0;
+                                let pCost = packInfoFor(billSales[0])?.totalPackCost || 0;
                                 const wKTotal = billSales.reduce((sum, s) => sum + (Number(s.weight) * Number(s.price_per_kg) || 0) + (Number(s.Kuliya) || 0), 0);
                                 return custSum + wKTotal + pCost;
                             }, 0);
