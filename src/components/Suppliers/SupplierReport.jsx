@@ -1651,7 +1651,8 @@ const SupplierReport = () => {
 </style>
 </head>
 <body>
-<div style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; font-family:'Courier New', monospace; color:#000; background:#fff;">
+<style>.sup-bill, .sup-bill * { font-weight: bold !important; -webkit-text-stroke: 0.35px #000; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style>
+<div class="sup-bill" style="width:${receiptMaxWidth}; margin:0 auto; padding:10px; font-family:'Courier New', monospace; color:#000; background:#fff;">
     <div style="text-align:center; font-weight:bold;">
         <div style="font-size:24px;">${SHOP_NAME}</div>
         <div style="display:flex; justify-content:center; align-items:center; gap:15px; margin:12px 0;">

@@ -187,7 +187,7 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
 
         const openFarmerPrint = () => {
             const html = `
-            <div style="width: ${receiptMaxWidth}; margin: 0 auto; padding: 10px; background-color: white; font-family: 'Courier New', monospace; color: #000; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+            <style>.sup-bill, .sup-bill * { font-weight: bold !important; -webkit-text-stroke: 0.35px #000; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }</style><div class="sup-bill" style="width: ${receiptMaxWidth}; margin: 0 auto; padding: 10px; background-color: white; font-family: 'Courier New', monospace; color: #000; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
                 <div style="text-align: center; font-weight: bold;">
                     <div style="font-size: 24px;">${tr("මංජු සහ සහෝදරයෝ")}</div>
                     <div style="font-size: 20px; margin-bottom: 5px;">${SHOP_NAME}</div>
