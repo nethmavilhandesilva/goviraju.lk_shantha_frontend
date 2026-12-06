@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { SupplierThermalBillHTML } from '../BillTemplates';
+import { SupplierThermalBillHTML, itemSummaryHtml } from '../BillTemplates';
 import api from "../../api";
 import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../../config/shop';
@@ -1353,6 +1353,8 @@ const SupplierReport = () => {
                 </div>
                 ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>${tr("පෙර ණය:")}</span><span>${tr("රු.")} ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
             </div>
+
+            <div class="item-summary" style="border-bottom: 0.3mm solid #000; padding: 2mm 1mm; font-size: ${styles.smallFontSize}; font-weight: bold;">${itemSummaryHtml(Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks })))}</div>
             
             <div class="footer">
                 ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}
@@ -1556,7 +1558,7 @@ const SupplierReport = () => {
     ${allPagesHTML}
 </body>
 </html>`;
-    }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalWeight, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled]);
+    }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalWeight, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled, itemSummaryData]);
 
     const getBillContent = useCallback((currentBillNo) => {
         // Amounts are worked out exactly as before; only the layout is shared (SupplierThermalBillHTML)

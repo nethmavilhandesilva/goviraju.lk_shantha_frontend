@@ -3,6 +3,23 @@ import { tr } from '../i18n';
 // src/components/BillTemplates.jsx
 
 // showSupplierCodes: put each record's supplier code above its value (used only for the emailed copy)
+/**
+ * Item summary line used on every bill: "(පතෝල 26/1) (වම්බටු 74/2)" = item, total weight / total packs.
+ * `items` is [{ name, weight, packs }]; records with the same name are added together.
+ */
+export const itemSummaryHtml = (items = []) => {
+    const totals = new Map();
+    items.forEach(({ name, weight, packs }) => {
+        const key = name || 'Unknown';
+        const t = totals.get(key) || { weight: 0, packs: 0 };
+        t.weight += parseFloat(weight) || 0;
+        t.packs += parseInt(packs) || 0;
+        totals.set(key, t);
+    });
+    const num = (n) => String(parseFloat((parseFloat(n) || 0).toFixed(3)));
+    return Array.from(totals, ([name, t]) => `<span style="display:inline-block;margin-right:6px;">(${name} ${num(t.weight)}/${t.packs})</span>`).join(' ');
+};
+
 export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmount = 0, showSupplierCodes = false }) => {
     // 9540 -> "9,540.00" (item rows)
     const formatAmount = (num) => (parseFloat(num) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -548,6 +565,8 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
                     <span>${tr("රු.")} ${formatNumber(finalGrandTotal)}</span>
                 </div>
             </div>
+
+            <div class="item-summary" style="border-bottom: 0.3mm solid #000; padding: 2mm 1mm; font-size: ${styles.smallFontSize}; font-weight: bold;">${itemSummaryHtml(itemsList)}</div>
             
             <div class="footer">
                 ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}

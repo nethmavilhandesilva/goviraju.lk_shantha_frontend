@@ -3,6 +3,7 @@
 import React, { useMemo, useEffect, useState, useCallback } from 'react';
 import api from '../../api'; // Axios instance with credentials (from src/api.js)
 import { tr } from '../../i18n';
+import { itemSummaryHtml } from '../BillTemplates';
 
 const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBillNo, isUnprintedBill, details: initialDetails, isLoading: initialLoading }) => {
     // State to hold the fetched details (passed from parent)
@@ -250,16 +251,7 @@ const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBi
         const totalPackDueCost = totalSupplierPackCost;
         const finaltotal = totalsupplierSales + totalSupplierPackCost;
 
-        const itemSummaryKeys = Object.keys(itemSummaryData);
-        const itemSummaryHtml = itemSummaryKeys.map(itemName => {
-            const sum = itemSummaryData[itemName];
-            return `
-                <tr>
-                    <td style="width: 50%;">${itemName}</td>
-                    <td style="width: 50%; text-align: right;">${sum.totalPacks} / ${sum.totalWeight.toFixed(3)}kg</td>
-                </tr>
-            `;
-        }).join('');
+        const itemSummaryLine = itemSummaryHtml(Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks })));
 
         return `<div class="receipt-container" style="width:100%;max-width:300px;margin:0 auto;padding:5px;">
     <div style="text-align:center;margin-bottom:5px;">
@@ -289,9 +281,7 @@ const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBi
         <tr><td>${tr("අගය:")}</td><td style="text-align:right;font-weight:bold;"><span style="display:inline-block; border-top:1px solid #000; border-bottom:3px double #000; padding:2px 4px; min-width:80px; text-align:right; font-size:1.5em;">${(finaltotal).toFixed(2)}</span></td></tr>
     </table>
     <div style="font-size:10px;">
-        <table style="width:100%;font-size:10px;border-collapse:collapse;margin-top:10px;">
-            ${itemSummaryHtml}
-        </table>
+        <div style="margin-top:10px;font-weight:bold;">${itemSummaryLine}</div>
     </div>
     <tr><td colspan="4"><hr style="border:1px solid #000;margin:5px 0;opacity:1;"></td></tr>
     <div style="text-align:center;margin-top:10px;font-size:10px;">
