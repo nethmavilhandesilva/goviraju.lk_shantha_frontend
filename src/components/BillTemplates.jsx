@@ -118,7 +118,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
                 font-size: 13px; line-height: 1.35; text-align: left;
                 -webkit-print-color-adjust: exact; print-color-adjust: exact;
             }
-            .cust-bill .cb-shop { border-top: 2px solid #000; padding: 4px var(--cb-inset) 6px; color: #f00; font-size: 25px; font-weight: bold; white-space: nowrap; }
+            .cust-bill .cb-shop { border-top: 2px solid #000; padding: 4px var(--cb-inset) 6px; color: #000; font-size: 25px; font-weight: 900; white-space: nowrap; }
             .cust-bill .cb-boxes, .cust-bill .cb-bill-row { display: flex; justify-content: space-between; }
             .cust-bill .cb-boxes { align-items: stretch; padding: 0 var(--cb-inset) 4px; }
             .cust-bill .cb-box { display: flex; align-items: center; justify-content: center; border: 1.5px solid #000; padding: 4px 3px; font-size: 22px; line-height: 1.2; font-weight: bold; text-align: center; white-space: nowrap; }
@@ -256,7 +256,7 @@ export const SupplierThermalBillHTML = ({ supplierCode, billNo, lines = [], tota
                 font-size: 15px; line-height: 1.35; text-align: left; font-weight: bold;
                 -webkit-print-color-adjust: exact; print-color-adjust: exact;
             }
-            .sup-bill2 .sb-shop { border-top: 2px solid #000; padding: 4px var(--sb-inset) 6px; font-size: 25px; white-space: nowrap; }
+            .sup-bill2 .sb-shop { border-top: 2px solid #000; padding: 4px var(--sb-inset) 6px; font-size: 25px; font-weight: 900; color: #000; white-space: nowrap; }
             .sup-bill2 .sb-boxes, .sup-bill2 .sb-row { display: flex; justify-content: space-between; }
             .sup-bill2 .sb-boxes { align-items: center; gap: 6px; padding: 0 var(--sb-inset) 4px; }
             .sup-bill2 .sb-box { border: 1.5px solid #000; padding: 4px 6px; font-size: 22px; line-height: 1.2; text-align: center; white-space: nowrap; }
@@ -661,9 +661,10 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
                 page-break-after: always;
                 page-break-inside: avoid;
             }
+            /* A4 sheet with a margin inside the printer's printable area, so nothing is cut off */
             @page { 
-                size: ${styles.containerWidth} auto;
-                margin: 0mm;
+                size: A4 portrait;
+                margin: 12mm 10mm;
             }
         }
 
@@ -696,7 +697,8 @@ export const A4BillHTML = ({ salesData, billNo, customerName, mobile, globalLoan
         .shop-name { 
             font-size: ${styles.headerFontSize}; 
             margin-bottom: 1mm; 
-            font-weight: bold;
+            font-weight: 900 !important;
+            color: #000 !important;
         }
         .shop-address, .shop-phone { 
             font-size: ${styles.shopFontSize}; 

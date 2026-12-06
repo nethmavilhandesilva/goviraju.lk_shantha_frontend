@@ -1442,9 +1442,10 @@ const SupplierReport = () => {
                 page-break-after: always;
                 page-break-inside: avoid;
             }
+            /* A4 sheet with a margin inside the printer's printable area, so nothing is cut off */
             @page { 
-                size: ${styles.containerWidth} auto;
-                margin: 0mm;
+                size: A4 portrait;
+                margin: 12mm 10mm;
             }
         }
 
@@ -1477,7 +1478,8 @@ const SupplierReport = () => {
         .shop-name { 
             font-size: ${styles.headerFontSize}; 
             margin-bottom: 1mm; 
-            font-weight: bold;
+            font-weight: 900 !important;
+            color: #000 !important;
         }
         .shop-address, .shop-phone { 
             font-size: ${styles.shopFontSize}; 
@@ -1635,8 +1637,7 @@ const SupplierReport = () => {
                     
                     @media print {
                         @page {
-                            margin: 0;
-                            ${isA4 ? '' : 'size: 80mm auto;'}
+                            ${isA4 ? 'size: A4 portrait; margin: 12mm 10mm;' : 'margin: 0; size: 80mm auto;'}
                         }
                         body {
                             margin: 0 !important;
@@ -1647,7 +1648,7 @@ const SupplierReport = () => {
                         /* 🎯 ONLY apply margin-top when printing A4 */
                         ${isA4 ? `
                         .print-container {
-                            margin-top: ${topMargin} !important;
+                            margin-top: 0 !important; /* the A4 page margin already keeps it clear of the edge */
                             padding-top: 0 !important;
                         }
                         ` : `

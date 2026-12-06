@@ -4,6 +4,7 @@ import React, { useMemo, useEffect, useState, useCallback } from 'react';
 import api from '../../api'; // Axios instance with credentials (from src/api.js)
 import { tr } from '../../i18n';
 import { itemSummaryHtml } from '../BillTemplates';
+import { SHOP_NAME } from '../../config/shop';
 
 const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBillNo, isUnprintedBill, details: initialDetails, isLoading: initialLoading }) => {
     // State to hold the fetched details (passed from parent)
@@ -255,7 +256,7 @@ const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBi
 
         return `<div class="receipt-container" style="width:100%;max-width:300px;margin:0 auto;padding:5px;">
     <div style="text-align:center;margin-bottom:5px;">
-        <h3 style="font-size:1.8em;font-weight:bold;margin:0;">NVDS</h3>
+        <h3 style="font-size:1.8em;font-weight:900;color:#000;margin:0;">${SHOP_NAME}</h3>
     </div>
     <div style="text-align:left;margin-bottom:5px;">
         <table style="width:100%;font-size:9px;border-collapse:collapse;">
