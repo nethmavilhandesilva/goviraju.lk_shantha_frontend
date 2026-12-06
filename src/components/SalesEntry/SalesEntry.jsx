@@ -909,10 +909,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         return Array.from(combinedMap.values());
     };
     // Auto-fill Kuliya when the item, weight or packs change (unless the cashier typed their own
-    // amount). The rule is simple enough to compute here, so there is no server round-trip; the
-    // value in the field is what gets saved with the record.
+    // amount). Computed here with no server round-trip; the value in the field is what gets saved.
     useEffect(() => {
-        if (!formData.item_code || !formData.weight) return;
+        if (!formData.item_code) return;
         if (state.isKuliyaManuallyChanged) return;
 
         const autoKuliya = calculateKuliyaLocally(
@@ -924,13 +923,18 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         setFormData(prev => (prev.kuliya === autoKuliya ? prev : { ...prev, kuliya: autoKuliya }));
     }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged]);
 
-    // Kuliya rule (same for every item):
-    //   record weight under 50 kg  -> kuliya = the weight   (e.g. 35 kg -> 35)
-    //   record weight 50 kg or more -> kuliya = 50          (e.g. 55 kg -> 50)
-    // "Record weight" is the net weight saved on the record: entered weight minus the item's
-    // bag weight × packs (same as the backend).
+    // Kuliya rule:
+    //   item has a kuliya per bag (pack_due, "මල්ලක කුලිය") -> pack_due × packs
+    //       (before packs are entered, one bag's kuliya is shown)
+    //   item has none -> by net weight: under 50 kg = the weight, 50 kg or more = 50
+    // Must match calculateKuliya() in the backend's SalesEntryController.php.
     const calculateKuliyaLocally = (itemCode, weight, packs, items) => {
         const selectedItem = items.find(i => String(i.no) === String(itemCode));
+        const perBag = parseFloat(selectedItem?.pack_due) || 0;
+        if (perBag > 0) {
+            return Math.round(perBag * (packs > 0 ? packs : 1) * 100) / 100;
+        }
+        if (!weight) return "";
         const bagWeightPerUnit = parseFloat(selectedItem?.bag_real_price) || 0;
         const netWeight = weight - bagWeightPerUnit * packs;
         if (netWeight <= 0) return 0;
@@ -1606,34 +1610,10 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 isKuliyaManuallyChanged: false  // ← ADD THIS LINE - Reset manual flag when item changes
             });
 
-            // Trigger calculation immediately using parsed metrics
-            if (parsedWeight > 0 && parsedPacks > 0) {
-                // Show a value instantly from the local formula, then confirm with the backend
-                const instantKuliya = calculateKuliyaLocally(item.no, item.type, parsedWeight, parsedPacks, items);
-                if (instantKuliya !== undefined) {
-                    setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
-                }
-
-                const fetchKuliyaDirectly = async () => {
-                    try {
-                        const bagRealWeight = item?.bag_real_price || 0;
-                        const response = await api.post('/sales/calculate-kuliya', {
-                            item_code: item.no,
-                            item_name: item.type,
-                            weight: parsedWeight,
-                            packs: parsedPacks,
-                            bag_real_weight: bagRealWeight
-                        });
-
-                        if (response.data.kuliya !== undefined) {
-                            setFormData(prev => ({ ...prev, kuliya: response.data.kuliya }));
-                        }
-                    } catch (error) {
-                        // Local value set above already stands as the fallback
-                    }
-                };
-                fetchKuliyaDirectly();
-            }
+            // Show the item's kuliya straight away (the auto-fill effect keeps it in step
+            // with packs/weight afterwards)
+            const instantKuliya = calculateKuliyaLocally(item.no, parsedWeight, parsedPacks, items);
+            setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
 
             refs.weight.current?.focus();
         } else {
