@@ -11,6 +11,9 @@ import './components/Reports/FinancialReport.css'
 import App from './App.jsx'
 import './responsive.css'
 import { queryClient, persistOptions } from './lib/queryClient'
+import { disableBrowserAutofill } from './lib/noAutofill'
+
+disableBrowserAutofill()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
