@@ -136,13 +136,14 @@ const FinancialReport = () => {
     const loansReceived = loanRows.reduce((sum, r) => sum + Math.abs(r.received || 0), 0);
     const loansPaid = loanRows.reduce((sum, r) => sum + Math.abs(r.paid || 0), 0);
 
-    // Morning drawer cash is taken off the sales total before working out cash in hand
-    const salesAfterOpeningCash = salesTotal - appliedOpeningCash;
-
-    // Cash in hand = everything received - everything paid out
-    const totalReceived = salesAfterOpeningCash + loansReceived;
+    // Same as the desktop day-end report:
+    //   received = sales + morning drawer cash + loans/other money received
+    //   paid     = farmers (after commission) + kuliya + loans/expenses paid out
+    //   cash in hand = received - paid; the second figure also leaves the kuliya out
+    const totalReceived = salesTotal + appliedOpeningCash + loansReceived;
     const totalPaid = supplierTotal + kuliyaTotal + loansPaid;
     const cashInHand = totalReceived - totalPaid;
+    const cashInHandLessKuliya = cashInHand - kuliyaTotal;
 
     return (
         <Layout>
@@ -261,16 +262,15 @@ const FinancialReport = () => {
                     {/* Cash in hand */}
                     <div className="fr-summary">
                         <div className="fr-summary-row">
-                            <span className="fr-summary-label">{tr("වෙළදාමේ එකතුව - ලාච්චුවේ තිබූ මුදල :")}</span>
-                            <span className="fr-summary-value">
-                                {formatNumber(salesTotal)} - {formatNumber(appliedOpeningCash)} = {formatNumber(salesAfterOpeningCash)}
-                            </span>
+                            <span className="fr-summary-label">{tr("එකතුවන්")} ({tr("වෙනත් ආදායම")} : {formatNumber(0)})</span>
+                            <span className="fr-summary-value">{formatNumber(totalReceived)}</span>
+                            <span className="fr-summary-value ms-auto">{formatNumber(totalPaid)}</span>
                         </div>
                         <div className="fr-summary-row">
                             <span className="fr-summary-label">{tr("ඇතැති මුදල")}</span>
                             <span className="fr-summary-value">{formatNumber(cashInHand)}</span>
                             <span className="fr-summary-label ms-auto">{tr("කුලී මුදල අඩු නොකර ඇතැති මුදල :")}</span>
-                            <span className="fr-summary-value">{formatNumber(cashInHand + kuliyaTotal)}</span>
+                            <span className="fr-summary-value">{formatNumber(cashInHandLessKuliya)}</span>
                         </div>
                         <div className="fr-summary-row">
                             <span className="fr-summary-label">{tr("මුළු කොමිස් ආදායම")}</span>
