@@ -61,6 +61,10 @@ const LoanManager = () => {
     const [creditLimitMessage, setCreditLimitMessage] = useState('');
     const [loading, setLoading] = useState(true);
     const [isEditMode, setIsEditMode] = useState(false);
+    // Date range for the records list: empty = the working day's records (as before)
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [appliedRange, setAppliedRange] = useState(null); // { start, end } once "Show" is pressed
     const formRef = useRef(null);
 
     const isCustomerRelated = form.loan_type === 'old' || form.loan_type === 'today';
@@ -93,7 +97,8 @@ const LoanManager = () => {
 
     const fetchData = useCallback(async () => {
         try {
-            const { data } = await api.get('/customers-loans/data');
+            const params = appliedRange ? { start_date: appliedRange.start, end_date: appliedRange.end } : {};
+            const { data } = await api.get('/customers-loans/data', { params });
             setGrnCodes(data.grnCodes.map(code => ({ value: code, label: code })));
             setLoans(data.loans);
         } catch (error) {
@@ -101,7 +106,20 @@ const LoanManager = () => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [appliedRange]);
+
+    const showDateRange = () => {
+        if (!startDate && !endDate) return;
+        const start = startDate || endDate;
+        const end = endDate || startDate;
+        setAppliedRange(start <= end ? { start, end } : { start: end, end: start });
+    };
+
+    const clearDateRange = () => {
+        setStartDate('');
+        setEndDate('');
+        setAppliedRange(null);
+    };
 
     const fetchBillNos = useCallback(async () => {
         try {
@@ -513,11 +531,28 @@ const LoanManager = () => {
                         </div>
                     </form>
 
-                    <h4 className="mt-4">{tr("අදේණු ණය වාර්තා")}</h4>
+                    <h4 className="mt-4">
+                        {appliedRange
+                            ? `${tr("ණය වාර්තා")} (${appliedRange.start}${appliedRange.end !== appliedRange.start ? ` - ${appliedRange.end}` : ''})`
+                            : tr("අදේණු ණය වාර්තා")}
+                    </h4>
+                    <div className="d-flex flex-wrap align-items-end gap-2 mt-2">
+                        <div>
+                            <label className="small d-block">{tr("ආරම්භක දිනය")}</label>
+                            <input type="date" className="form-control form-control-sm" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                        </div>
+                        <div>
+                            <label className="small d-block">{tr("අවසන් දිනය")}</label>
+                            <input type="date" className="form-control form-control-sm" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                        </div>
+                        <button type="button" className="btn btn-sm btn-light" onClick={showDateRange} disabled={!startDate && !endDate}>{tr("පෙන්වන්න")}</button>
+                        {appliedRange && <button type="button" className="btn btn-sm btn-secondary" onClick={clearDateRange}>{tr("අද දිනය")}</button>}
+                    </div>
                     <div className="table-responsive">
                         <table className="table table-bordered table-sm mt-2 bg-white text-dark">
                             <thead>
                                 <tr className="text-center">
+                                    <th>{tr("දිනය")}</th>
                                     <th>{tr("විස්තරය")}</th>
                                     <th>{tr("මුදල")}</th>
                                     <th>{tr("විලා")}</th>
@@ -530,6 +565,7 @@ const LoanManager = () => {
                                 {loans.length > 0 ? (
                                     loans.map(loan => (
                                         <tr key={loan.id}>
+                                            <td className="text-center text-nowrap">{loan.date || '-'}</td>
                                             <td>{loan.description}</td>
                                             <td className="text-end">{loan.display_amount}</td>
                                             <td>{loan.customer_short_name}</td>
@@ -542,7 +578,7 @@ const LoanManager = () => {
                                         </tr>
                                     ))
                                 ) : (
-                                    <tr><td colSpan="6" className="text-center">{tr("අද සඳහා ණය වාර්තා කිසිවක් සොයාගත නොහැක")}</td></tr>
+                                    <tr><td colSpan="7" className="text-center">{appliedRange ? tr("මෙම දින පරාසය සඳහා ණය වාර්තා කිසිවක් සොයාගත නොහැක") : tr("අද සඳහා ණය වාර්තා කිසිවක් සොයාගත නොහැක")}</td></tr>
                                 )}
                             </tbody>
                         </table>
