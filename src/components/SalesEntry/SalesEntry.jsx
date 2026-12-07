@@ -739,6 +739,13 @@ const initialFormData = { customer_code: "", customer_name: "", supplier_code: "
 const fieldOrder = ["telephone_no", "customer_code_input", "customer_code_select", "supplier_code", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "customer_code_input", customer_code_input: "supplier_code", customer_code_select: "supplier_code", given_amount: "supplier_code", supplier_code: "item_code_select", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
 
+// Printed-bill keys are "CUSTOMERCODE-BILLNO". Customer codes can contain dashes themselves
+// (e.g. B-2-6), so split at the LAST dash: "B-2-6-1424" -> ["B-2-6", "1424"]
+const splitPrintedKey = (key) => {
+    const i = String(key).lastIndexOf('-');
+    return i < 0 ? [String(key), ''] : [String(key).slice(0, i), String(key).slice(i + 1)];
+};
+
 export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPrintMode: propSetPrintMode }) {
     const [localPrintMode, setLocalPrintMode] = useState(propPrintMode || 'thermal');
 
@@ -1175,7 +1182,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         else if (selectedPrintedCustomer) {
             if (selectedPrintedCustomer.includes('-')) {
                 // Split the key "CODE-BILLNO" and filter by both fields
-                const [cCode, bNo] = selectedPrintedCustomer.split('-');
+                const [cCode, bNo] = splitPrintedKey(selectedPrintedCustomer);
                 sales = [...sales, ...printedSales.filter(s =>
                     s.customer_code === cCode && String(s.bill_no) === String(bNo)
                 )];
@@ -1198,7 +1205,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     }, [displayedSales, state.selectedSalesIds]);
     const autoCustomerCode = useMemo(() => displayedSales.length > 0 && !isManualClear ? displayedSales[0].customer_code || "" : "", [displayedSales, isManualClear]);
     const currentBillNo = useMemo(() => {
-        if (selectedPrintedCustomer && selectedPrintedCustomer.includes('-')) return selectedPrintedCustomer.split('-')[1] || "N/A";
+        if (selectedPrintedCustomer && selectedPrintedCustomer.includes('-')) return splitPrintedKey(selectedPrintedCustomer)[1] || "N/A";
         if (selectedPrintedCustomer) return printedSales.find(s => s.customer_code === selectedPrintedCustomer)?.bill_no || "N/A";
         return "";
     }, [selectedPrintedCustomer, printedSales]);
@@ -1803,7 +1810,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             sales = [...sales, ...list.filter(s => (s.bill_printed === 'N' || !s.bill_printed) && s.customer_code === selectedUnprintedCustomer)];
         } else if (selectedPrintedCustomer) {
             if (selectedPrintedCustomer.includes('-')) {
-                const [cCode, bNo] = selectedPrintedCustomer.split('-');
+                const [cCode, bNo] = splitPrintedKey(selectedPrintedCustomer);
                 sales = [...sales, ...list.filter(s => s.bill_printed === 'Y' && s.customer_code === cCode && String(s.bill_no) === String(bNo))];
             } else {
                 sales = [...sales, ...list.filter(s => s.bill_printed === 'Y' && s.customer_code === selectedPrintedCustomer)];
@@ -1927,7 +1934,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             } else if (selectedPrintedCustomer) {
                 billPrintedStatus = 'Y';
                 billNoToUse = selectedPrintedCustomer.includes('-')
-                    ? selectedPrintedCustomer.split('-')[1]
+                    ? splitPrintedKey(selectedPrintedCustomer)[1]
                     : printedSales.find(s => s.customer_code === selectedPrintedCustomer)?.bill_no;
             } else if (selectedUnprintedCustomer) {
                 billPrintedStatus = 'N';
