@@ -220,13 +220,13 @@ const LoanManager = () => {
         let newDescription = "";
 
         if (loan_type === 'old') {
-            newDescription = settling_way === 'cheque' ? `Cheque payment from ${bank || 'bank'}` : tr("වෙළෙන්දාගේ අද දින නය ගැනීම");
+            newDescription = settling_way === 'cheque' ? `Cheque payment from ${bank || 'bank'}` : tr("වෙළෙන්දාගේ ලාද පරණ නය");
         } else if (loan_type === 'today') {
-            newDescription = tr("වෙළෙන්දාගේ ලාද පරණ නය");
+            newDescription = tr("වෙළෙන්දාගේ අද දින නය ගැනීම");
         } else if (loan_type === 'farmer_old') {
-            newDescription = settling_way === 'cheque' ? `Cheque payment from ${bank || 'bank'}` : tr("ගොවියා අද දින නය ගැනීම");
+            newDescription = settling_way === 'cheque' ? `Cheque payment from ${bank || 'bank'}` : tr("ගොවියා ලාද පරණ නය");
         } else if (loan_type === 'farmer_today') {
-            newDescription = tr("ගොවියා ලාද පරණ නය");
+            newDescription = tr("ගොවියා අද දින නය ගැනීම");
         } else if (loan_type === 'ingoing') {
             newDescription = tr("වෙනත් ලාභීම/ආදායම්");
         }
@@ -395,14 +395,15 @@ const LoanManager = () => {
                     <form ref={formRef} onSubmit={e => handleSubmit(e, isReturns)} onKeyDown={handleFormKeyDown} className="p-3 border border-2 border-dark rounded bg-custom-dark">
                         <div className="row gy-2">
                             <div className="col-md-8">
-                                {['old', 'today', 'farmer_old', 'farmer_today', 'ingoing', 'outgoing', 'returns'].map(type => (
+                                {/* "අද දින නය ගැනීම" (loan given today = money paid out) is shown first, then "ලාද පරණ නය" (old loan repaid = money received) */}
+                                {['today', 'old', 'farmer_today', 'farmer_old', 'ingoing', 'outgoing', 'returns'].map(type => (
                                     <label key={type} className="me-3">
                                         <input type="radio" name="loan_type" value={type} checked={form.loan_type === type} onChange={handleLoanTypeChange} />
                                         {' '}
-                                        {type === 'old' && tr("වෙළෙන්දාගේ අද දින නය ගැනීම")}
-                                        {type === 'today' && tr("වෙළෙන්දාගේ ලාද පරණ නය")}
-                                        {type === 'farmer_old' && tr("ගොවියා අද දින නය ගැනීම")}
-                                        {type === 'farmer_today' && tr("ගොවියා ලාද පරණ නය")}
+                                        {type === 'old' && tr("වෙළෙන්දාගේ ලාද පරණ නය")}
+                                        {type === 'today' && tr("වෙළෙන්දාගේ අද දින නය ගැනීම")}
+                                        {type === 'farmer_old' && tr("ගොවියා ලාද පරණ නය")}
+                                        {type === 'farmer_today' && tr("ගොවියා අද දින නය ගැනීම")}
                                         {type === 'ingoing' && tr("වෙනත් ලාභීම/ආදායම්")}
                                         {type === 'outgoing' && tr("වි‍යදම්")}
                                         {type === 'returns' && 'Returns'}
