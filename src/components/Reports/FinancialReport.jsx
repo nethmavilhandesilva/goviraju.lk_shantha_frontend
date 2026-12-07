@@ -4,6 +4,8 @@ import Layout from '../Layout/Layout';
 import './FinancialReport.css';
 import { SHOP_NAME } from '../../config/shop';
 import { tr } from '../../i18n';
+import { printHtml } from '../../utils/printHtml';
+import { onePageDocument, escapeHtml } from '../../utils/onePagePrint';
 
 const FinancialReport = () => {
     const [loanRows, setLoanRows] = useState([]);
@@ -95,7 +97,6 @@ const FinancialReport = () => {
         }
     };
 
-    const handlePrint = () => window.print();
 
     const applyOpeningCash = () => {
         setAppliedOpeningCash(parseFloat(openingCash) || 0);
@@ -144,6 +145,57 @@ const FinancialReport = () => {
     const totalPaid = supplierTotal + kuliyaTotal + loansPaid;
     const cashInHand = totalReceived - totalPaid;
     const cashInHandLessKuliya = cashInHand - kuliyaTotal;
+
+    // Print: one organised A4 page (black and white), whatever the number of loan rows
+    const handlePrint = () => {
+        const n = (v) => escapeHtml(formatNumber(v));
+        const row = (label, received, paid) => `<tr><td>${escapeHtml(label)}</td><td class="r">${received}</td><td class="r">${paid}</td></tr>`;
+        const loanRowsHtml = loanRows.map(r => row(
+            r.description,
+            r.received ? n(Math.abs(r.received)) : '',
+            r.paid ? n(Math.abs(r.paid)) : ''
+        )).join('');
+        const body = `
+            <div class="op-head">
+                <div class="op-shop">${escapeHtml(financialData.companyName)}</div>
+                <div class="op-title">${escapeHtml(tr("විකුණුම් වාර්තාව"))}</div>
+                <div class="op-date">${escapeHtml(financialData.reportDate)}</div>
+            </div>
+            <div class="op-grid">
+                <div class="op-kv"><span>${escapeHtml(tr("මුළු වෙළදාමේ එකතුව :"))}</span><span>${n(salesTotal)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("ලොරි වලින් ලද ආදායම :"))}</span><span>${n(0)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("ගොවියන්ගෙන් ලද ආදායම :"))}</span><span>${n(commissionProfit)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("කොමිස් අඩු කළ සැපයුම්කරු එකතුව"))}</span><span>${n(supplierTotal)}</span></div>
+            </div>
+            <table>
+                <thead><tr><th style="width:50%">${escapeHtml(tr("විස්තරය"))}</th><th class="r">${escapeHtml(tr("ලැබීම"))}</th><th class="r">${escapeHtml(tr("ගෙවීම"))}</th></tr></thead>
+                <tbody>
+                    ${row(tr("මුළු වෙළදාමේ එකතුව"), n(salesTotal), '')}
+                    ${row(tr("කොමිස් අඩු කර ලොරි වලට ගෙවූ මුදල"), '', n(0))}
+                    ${row(tr("කොමිස් අඩු කර ගොවියන්ට ගෙවූ මුදල"), '', n(supplierTotal))}
+                    ${row(tr("බෙදා හරිනු ලැබූ මුළු කුලී එකතුව"), '', n(kuliyaTotal))}
+                    ${row(tr("දවස ආරම්භයේ ලාච්චුවේ තිබූ මුදල"), n(appliedOpeningCash), '')}
+                    ${row(tr("වෙනත් ලැබීම්/ආදායම"), n(0), '')}
+                    ${loanRowsHtml}
+                    <tr class="op-total"><td>${escapeHtml(tr("එකතුවන්"))}</td><td class="r">${n(totalReceived)}</td><td class="r">${n(totalPaid)}</td></tr>
+                </tbody>
+            </table>
+            <div class="op-grid">
+                <div class="op-kv op-big"><span>${escapeHtml(tr("ඇතැති මුදල"))}</span><span>${n(cashInHand)}</span></div>
+                <div class="op-kv op-big"><span>${escapeHtml(tr("කුලී මුදල අඩු නොකර ඇතැති මුදල :"))}</span><span>${n(cashInHandLessKuliya)}</span></div>
+                <div class="op-kv op-big"><span>${escapeHtml(tr("මුළු කොමිස් ආදායම"))}</span><span>${n(commissionProfit)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("මුළු හානිය"))}</span><span>${n(financialData.totalDamages)}</span></div>
+            </div>
+            <div class="op-grid">
+                <div class="op-kv"><span>${escapeHtml(tr("අද දින පරණ නය"))}</span><span>${n(financialData.totalOldLoans)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("අද දින නය ගැනීම"))}</span><span>${n(Math.abs(financialData.totaltodayLoans))}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("මුළු විකිණුම් ප්‍රමාණය"))}</span><span>${n(financialData.totalQtySold)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("මුළු මුද්‍රිත බිල්පත්"))}</span><span>${escapeHtml(financialData.totalBillsPrinted)}</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("පළමු බිල් මුද්‍රණ කාලය"))}</span><span>${escapeHtml(financialData.firstBillTime)} (${escapeHtml(financialData.firstBillNo)})</span></div>
+                <div class="op-kv"><span>${escapeHtml(tr("අවසන් බිල් මුද්‍රණ කාලය"))}</span><span>${escapeHtml(financialData.lastBillTime)} (${escapeHtml(financialData.lastBillNo)})</span></div>
+            </div>`;
+        printHtml(onePageDocument({ title: tr("විකුණුම් වාර්තාව"), body }));
+    };
 
     return (
         <Layout>

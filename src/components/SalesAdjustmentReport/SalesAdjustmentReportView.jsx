@@ -3,6 +3,8 @@ import * as XLSX from 'xlsx';
 import api from '../../api';
 import { SHOP_NAME } from '../../config/shop';
 import { tr } from '../../i18n';
+import { printHtml } from '../../utils/printHtml';
+import { onePageDocument, escapeHtml } from '../../utils/onePagePrint';
 
 const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     const printRef = useRef();
@@ -66,33 +68,53 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     };
 
     // ================= PRINT =================
+    // One organised A4 page (landscape, black and white); rows are shrunk to fit if there are many
+    const buildPrintDocument = () => {
+        const rows = (entries.data || []).map(e => {
+            const changed = e.type === 'updated' ? ' class="b"' : '';
+            return `<tr>
+                <td>${escapeHtml(e.code)}</td>
+                <td>${escapeHtml(e.item_name)}</td>
+                <td class="r"${changed}>${escapeHtml(e.weight)}</td>
+                <td class="r"${changed}>${escapeHtml(Number(e.price_per_kg).toFixed(2))}</td>
+                <td class="c"${changed}>${escapeHtml(e.packs)}</td>
+                <td class="r"${changed}>${escapeHtml(Number(e.total).toFixed(2))}</td>
+                <td class="c">${escapeHtml(e.bill_no)}</td>
+                <td class="c">${escapeHtml((e.customer_code || '').toUpperCase())}</td>
+                <td class="c b">${escapeHtml(getTypeDisplay(e.type))}</td>
+                <td class="c">${escapeHtml(e.type === 'original' ? formatDate(e.original_created_at, true) : formatDate(e.Date))}</td>
+            </tr>`;
+        }).join('');
+        const filterText = [
+            filters.code ? `${tr("කේතය:")} ${filters.code}` : '',
+            (filters.start_date || filters.end_date) ? `${tr("දිනයන්:")} ${filters.start_date || ''}${filters.end_date ? ` ${tr("සිට")} ${filters.end_date} ${tr("දක්වා")}` : ''}` : '',
+        ].filter(Boolean).join('   ');
+        const body = `
+            <div class="op-head">
+                <div class="op-shop">${escapeHtml(companyName)}</div>
+                <div class="op-title">${escapeHtml(tr("වෙනස්කිරීම් වාර්තාව"))}</div>
+                <div class="op-date">${escapeHtml(reportDate)}</div>
+            </div>
+            ${filterText ? `<div class="op-meta">${escapeHtml(filterText)}</div>` : ''}
+            <table>
+                <thead><tr>
+                    <th>${escapeHtml(tr("විකුණුම්කරු"))}</th><th>${escapeHtml(tr("වර්ගය"))}</th>
+                    <th class="r">${escapeHtml(tr("බර"))}</th><th class="r">${escapeHtml(tr("මිල"))}</th>
+                    <th class="c">${escapeHtml(tr("මලු"))}</th><th class="r">${escapeHtml(tr("මුළු මුදල"))}</th>
+                    <th class="c">${escapeHtml(tr("බිල්පත් අංකය"))}</th><th class="c">${escapeHtml(tr("පාරිභෝගික කේතය"))}</th>
+                    <th class="c">${escapeHtml(tr("වර්ගය (type)"))}</th><th class="c">${escapeHtml(tr("දිනය සහ වේලාව"))}</th>
+                </tr></thead>
+                <tbody>${rows || `<tr><td colspan="10" class="c">${escapeHtml(tr("සටහන් කිසිවක් සොයාගෙන නොමැත"))}</td></tr>`}</tbody>
+            </table>`;
+        return onePageDocument({ title: tr("වෙනස්කිරීම් වාර්තාව"), body, landscape: true });
+    };
+
+    // PDF: open the one-page document in a window (choose "Save as PDF" there)
     const handlePrint = () => {
         if (!isClient) return;
-
         const win = window.open('', '_blank');
         if (!win) return alert('Please allow popups');
-
-        const printContent = printRef.current.innerHTML;
-        win.document.write(`
-            <html>
-            <head>
-                <title>${tr("වෙනස්කිරීම් වාර්තාව")}</title>
-                <style>
-                    body { font-family: sans-serif; font-size: 12px; }
-                    table { width:100%; border-collapse: collapse; }
-                    th, td { border:1px solid #000; padding:5px; text-align:center; }
-                    th { background:#eee; }
-                    .text-end { text-align:right; }
-                    .fw-bold { font-weight:bold; }
-                    @media print {
-                        .btn { display:none !important; }
-                        .card { box-shadow:none !important; border:none !important; padding:0 !important; }
-                    }
-                </style>
-            </head>
-            <body>${printContent}</body>
-            </html>
-        `);
+        win.document.write(buildPrintDocument());
         win.document.close();
         win.onload = () => win.print();
     };
@@ -128,7 +150,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
         XLSX.writeFile(wb, `Sales_Adjustment_Report_${reportDate}.xlsx`);
     };
 
-    const handleQuickPrint = () => window.print();
+    const handleQuickPrint = () => printHtml(buildPrintDocument());
 
     return (
         <div ref={printRef} className="card shadow-sm border-0 rounded-3 p-4" style={{ backgroundColor: '#f0f4f8' }}>
