@@ -153,6 +153,17 @@ const LoanManager = () => {
         }
     };
 
+    // Typed customer text, so a code typed and then left (Tab / click away) is still used:
+    // an exact existing code selects that customer, anything else becomes a new customer code
+    const [customerInput, setCustomerInput] = useState('');
+    const handleCustomerBlur = () => {
+        const typed = customerInput.trim().toUpperCase();
+        if (!typed) return;
+        const existing = customerOptions.find(o => String(o.shortName || '').toUpperCase() === typed);
+        handleCustomerChange(existing || { value: typed, label: typed, __isNew__: true });
+        setCustomerInput('');
+    };
+
     // Farmer: pick an existing supplier code, or type a new farmer name
     const handleFarmerChange = (selectedOption) => {
         setForm(prev => ({
@@ -422,6 +433,15 @@ const LoanManager = () => {
                                             (form.customer_short_name ? { value: form.customer_short_name, label: form.customer_short_name } : null)
                                         }
                                         formatCreateLabel={(inputValue) => `${tr("නව ගෙණුම්කරු:")} ${inputValue.toUpperCase()}`}
+                                        // Typed code first: Enter uses exactly what was typed (an exact existing
+                                        // code is still picked as that customer, since no "new" option is offered then)
+                                        createOptionPosition="first"
+                                        inputValue={customerInput}
+                                        onInputChange={(v, { action }) => {
+                                            if (action === 'input-change') setCustomerInput(v.toUpperCase());
+                                            else if (action === 'menu-close' || action === 'set-value') setCustomerInput('');
+                                        }}
+                                        onBlur={handleCustomerBlur}
                                         filterOption={customFilter}
                                         placeholder="-- Select Customer --"
                                         isClearable
