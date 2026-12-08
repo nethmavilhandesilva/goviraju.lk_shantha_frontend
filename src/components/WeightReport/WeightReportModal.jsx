@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import WeightReportView from './WeightReportView';
 import api from "../../api";
 import { tr } from '../../i18n';
+import DateRangeLock from '../common/DateRangeLock';
 
 const WeightReportModal = ({ isOpen, onClose }) => {
   const [filters, setFilters] = useState({
@@ -101,7 +102,8 @@ const WeightReportModal = ({ isOpen, onClose }) => {
                   />
                 </div>
 
-                {/* TEMPORARILY: Always show date range without password requirement */}
+                {/* Date range (past records): needs the report password */}
+                <DateRangeLock className="mb-4" inputClassName="form-control">
                 <div className="row g-3 mb-4">
                   <div className="col-md-6">
                     <label className="form-label fw-bold">{tr("ආරම්භ දිනය")}</label>
@@ -122,6 +124,7 @@ const WeightReportModal = ({ isOpen, onClose }) => {
                     />
                   </div>
                 </div>
+                </DateRangeLock>
 
                 <button 
                   type="submit" 

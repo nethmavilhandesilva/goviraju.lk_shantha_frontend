@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import GrnSaleReportView from './ReportView';
 import api from '../../api'; // <-- IMPORTANT: adjust path if needed
 import { tr } from '../../i18n';
+import { REPORT_DATE_PASSWORD } from '../common/DateRangeLock';
 
 const GrnSaleReportModal = ({ isOpen, onClose }) => {
   const [grnEntries, setGrnEntries] = useState([]);
@@ -44,9 +45,9 @@ const GrnSaleReportModal = ({ isOpen, onClose }) => {
   const handlePasswordChange = (e) => {
     const value = e.target.value;
     setPassword(value);
-    setShowDateRange(value === 'nethma123');
+    setShowDateRange(value === REPORT_DATE_PASSWORD);
 
-    if (value !== 'nethma123') {
+    if (value !== REPORT_DATE_PASSWORD) {
       setFilters((prev) => ({ ...prev, start_date: '', end_date: '' }));
     }
   };

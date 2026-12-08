@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import SalesAdjustmentReportView from './SalesAdjustmentReportView';
 import api from "../../api";  // <<<<<< IMPORT AXIOS API WRAPPER
 import { tr } from '../../i18n';
+import { REPORT_DATE_PASSWORD } from '../common/DateRangeLock';
 
 const SalesAdjustmentReportModal = ({ isOpen, onClose }) => {
   const [filters, setFilters] = useState({
@@ -28,9 +29,9 @@ const SalesAdjustmentReportModal = ({ isOpen, onClose }) => {
   const handlePasswordChange = (e) => {
     const value = e.target.value;
     setPassword(value);
-    setShowDateRange(value === 'nethma123');
+    setShowDateRange(value === REPORT_DATE_PASSWORD);
 
-    if (value !== 'nethma123') {
+    if (value !== REPORT_DATE_PASSWORD) {
       setFilters((prev) => ({ ...prev, start_date: '', end_date: '' }));
     }
   };

@@ -4,12 +4,23 @@ import api from "../../api"; // your axios instance
 import Sidebar from '../Sidebar'; 
 import { SHOP_NAME } from '../../config/shop';
 import { tr } from '../../i18n';
+import DateRangeLock from '../common/DateRangeLock';
 
 export default function SupplierProfitReport() {
     const [profitReport, setProfitReport] = useState([]);
     const [filteredProfitReport, setFilteredProfitReport] = useState([]);
     const [profitSearchTerm, setProfitSearchTerm] = useState("");
     const [isLoading, setIsLoading] = useState(true);
+    // Date range (past records): empty = the open working day
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+    const [appliedRange, setAppliedRange] = useState(null);
+    const showDateRange = () => {
+        if (!startDate && !endDate) return;
+        const start = startDate || endDate;
+        const end = endDate || startDate;
+        setAppliedRange(start <= end ? { start, end } : { start: end, end: start });
+    };
 
     // Company name and report date
     const [companyName, setCompanyName] = useState(SHOP_NAME);
@@ -41,7 +52,8 @@ export default function SupplierProfitReport() {
         const fetchProfitReport = async () => {
             try {
                 setIsLoading(true);
-                const response = await api.get("/sales/profit-by-supplier");
+                const params = appliedRange ? { start_date: appliedRange.start, end_date: appliedRange.end } : {};
+                const response = await api.get("/sales/profit-by-supplier", { params });
                 const data = response.data || [];
 
                 const sanitized = data.map(item => ({
@@ -62,7 +74,7 @@ export default function SupplierProfitReport() {
         };
 
         fetchProfitReport();
-    }, []);
+    }, [appliedRange]);
 
     // Search filter
     useEffect(() => {
@@ -96,9 +108,29 @@ export default function SupplierProfitReport() {
                     <h2 style={{ margin: 0, fontWeight: "700" }}>{companyName}</h2>
                     <h4 style={{ margin: 0 }}>📈 Supplier Profit Report</h4>
                     <div>
-                        <span>{reportDate}</span>
+                        <span>{appliedRange ? (appliedRange.start === appliedRange.end ? appliedRange.start : `${appliedRange.start} – ${appliedRange.end}`) : reportDate}</span>
                         <button className="btn btn-light btn-sm ms-2" onClick={() => window.print()}>🖨️ Print</button>
                     </div>
+                </div>
+
+                {/* Date range (past records): needs the report password */}
+                <div className="d-flex flex-wrap align-items-end gap-2 mb-3">
+                    <DateRangeLock>
+                        <>
+                            <div>
+                                <label className="form-label mb-0 small fw-bold">{tr("ආරම්භක දිනය")}</label>
+                                <input type="date" className="form-control form-control-sm" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                            </div>
+                            <div>
+                                <label className="form-label mb-0 small fw-bold">{tr("අවසන් දිනය")}</label>
+                                <input type="date" className="form-control form-control-sm" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                            </div>
+                            <button type="button" className="btn btn-sm btn-success" onClick={showDateRange} disabled={!startDate && !endDate}>{tr("පෙන්වන්න")}</button>
+                            {appliedRange && (
+                                <button type="button" className="btn btn-sm btn-secondary" onClick={() => { setStartDate(""); setEndDate(""); setAppliedRange(null); }}>{tr("අද දිනය")}</button>
+                            )}
+                        </>
+                    </DateRangeLock>
                 </div>
 
                 {/* Search and Back Button */}

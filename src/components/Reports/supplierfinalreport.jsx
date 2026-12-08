@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api';
 import Sidebar from '../Sidebar';
 import { tr } from '../../i18n';
+import DateRangeLock from '../common/DateRangeLock';
 
 const SupplierReport = () => {
 
@@ -220,6 +221,7 @@ const SupplierReport = () => {
 
                 {/* DATE FILTER PANEL */}
                 <div className="card shadow mb-4 p-3">
+                    <DateRangeLock>
                     <div className="row g-3 align-items-end">
                         <div className="col-md-3">
                             <label className="fw-bold">{tr("ආරම්භ දිනය")}</label>
@@ -253,6 +255,7 @@ const SupplierReport = () => {
                             </button>
                         </div>
                     </div>
+                    </DateRangeLock>
 
                     {/* Date Summary */}
                     {startDate && endDate && (

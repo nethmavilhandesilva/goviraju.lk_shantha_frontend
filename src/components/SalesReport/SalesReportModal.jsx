@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import SalesReportView from './SalesReportView';
 import api from '../../api'; // ✅ Using your axios instance
 import { tr } from '../../i18n';
+import DateRangeLock from '../common/DateRangeLock';
 
 const SalesReportModal = ({ isOpen, onClose }) => {
   const [suppliers, setSuppliers] = useState([]);
@@ -225,6 +226,9 @@ const SalesReportModal = ({ isOpen, onClose }) => {
                   </select>
                 </div>
 
+                {/* Date range (past records): needs the report password */}
+                <DateRangeLock className="col-md-6">
+                <>
                 {/* Start Date */}
                 <div className="col-md-6">
                   <label className="form-label fw-bold">Start Date</label>
@@ -250,6 +254,8 @@ const SalesReportModal = ({ isOpen, onClose }) => {
                     disabled={loading}
                   />
                 </div>
+                </>
+                </DateRangeLock>
 
               </div>
             </div>

@@ -5,6 +5,7 @@ import api from '../../api';
 import Sidebar from '../Sidebar';
 import { APP_BASE } from '../../config/paths';
 import { tr } from '../../i18n';
+import DateRangeLock from '../common/DateRangeLock';
 
 const formatCustomerOptions = (customers) => customers.map(c => ({
     value: c.id,
@@ -248,6 +249,8 @@ const LoanManager = () => {
             newDescription = tr("ගොවියා අද දින නය ගැනීම");
         } else if (loan_type === 'ingoing') {
             newDescription = tr("වෙනත් ලාභීම/ආදායම්");
+        } else if (loan_type === 'outgoing') {
+            newDescription = tr("වෙනත් වියදම්");
         }
 
         if (newDescription) {
@@ -372,11 +375,10 @@ const LoanManager = () => {
     const descriptionOptions = useMemo(() => {
         if (!isIncomeOrExpense) return [];
         return [
-            ...(isExpense ? [{ label: tr("වියදම්"), options: expenseOptions }] : []),
             { label: tr("ගනුදෙනුකරුවන්"), options: customerCodeOptions },
             { label: tr("ගොවියන්"), options: farmerCodeOptions },
         ];
-    }, [isIncomeOrExpense, isExpense, customerCodeOptions, farmerCodeOptions]);
+    }, [isIncomeOrExpense, customerCodeOptions, farmerCodeOptions]);
 
     // Enter moves the cursor to the next field instead of submitting the form.
     // For dropdowns, react-select picks the highlighted option first, then focus moves on.
@@ -530,6 +532,45 @@ const LoanManager = () => {
                                     </div>
                                     <div className={`col-md-${isIncomeOrExpense ? 8 : 5}`}>
                                         <label className="text-form-label">{tr("විස්තරය")}</label>
+                                        {isIncomeOrExpense ? (
+                                            // Other income / expenses: type any description; a customer or farmer
+                                            // code picked on the right is put in front of it ("M - ...")
+                                            <div className="d-flex gap-2">
+                                                <input
+                                                    type="text"
+                                                    className="form-control form-control-sm fw-bold"
+                                                    style={{ color: '#000', borderColor: 'black' }}
+                                                    name="description"
+                                                    value={form.description}
+                                                    onChange={handleInputChange}
+                                                    onFocus={(e) => e.target.select()}
+                                                    list={isExpense ? 'loan-expense-descriptions' : undefined}
+                                                    placeholder={tr("විස්තරය ටයිප් කරන්න")}
+                                                    required
+                                                />
+                                                {isExpense && (
+                                                    <datalist id="loan-expense-descriptions">
+                                                        {expenseOptions.map(o => <option key={o.value} value={o.label} />)}
+                                                    </datalist>
+                                                )}
+                                                <div style={{ minWidth: 200 }}>
+                                                    <CreatableSelect
+                                                        options={descriptionOptions}
+                                                        value={null}
+                                                        onChange={handleDescriptionChange}
+                                                        isValidNewOption={() => false}
+                                                        filterOption={customFilter}
+                                                        placeholder={tr("කේතය")}
+                                                        classNamePrefix="creatable-select"
+                                                        styles={{
+                                                            control: (provided) => ({ ...provided, minHeight: '25px', borderColor: 'black' }),
+                                                            option: (provided) => ({ ...provided, fontWeight: 'bold', color: '#000' }),
+                                                            input: (provided) => ({ ...provided, color: '#000' }),
+                                                        }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        ) : (
                                         <CreatableSelect
                                             options={descriptionOptions}
                                             onChange={handleDescriptionChange}
@@ -559,6 +600,7 @@ const LoanManager = () => {
                                                 input: (provided) => ({ ...provided, color: '#000' }),
                                             }}
                                         />
+                                        )}
                                         {isLoanRelated && <span className="text-white-50 small fw-bold">{totalLoanDisplay}</span>}
                                     </div>
                                 </div>
@@ -603,6 +645,8 @@ const LoanManager = () => {
                             : tr("අදේණු ණය වාර්තා")}
                     </h4>
                     <div className="d-flex flex-wrap align-items-end gap-2 mt-2">
+                        <DateRangeLock>
+                        <>
                         <div>
                             <label className="small d-block">{tr("ආරම්භක දිනය")}</label>
                             <input type="date" className="form-control form-control-sm" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -613,6 +657,8 @@ const LoanManager = () => {
                         </div>
                         <button type="button" className="btn btn-sm btn-light" onClick={showDateRange} disabled={!startDate && !endDate}>{tr("පෙන්වන්න")}</button>
                         {appliedRange && <button type="button" className="btn btn-sm btn-secondary" onClick={clearDateRange}>{tr("අද දිනය")}</button>}
+                        </>
+                        </DateRangeLock>
                     </div>
                     <div className="table-responsive">
                         <table className="table table-bordered table-sm mt-2 bg-white text-dark">

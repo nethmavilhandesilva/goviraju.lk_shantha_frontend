@@ -6,6 +6,7 @@ import { SHOP_NAME } from '../../config/shop';
 import { tr } from '../../i18n';
 import { printHtml } from '../../utils/printHtml';
 import { onePageDocument, escapeHtml } from '../../utils/onePagePrint';
+import DateRangeLock from '../common/DateRangeLock';
 
 const FinancialReport = () => {
     const [loanRows, setLoanRows] = useState([]);
@@ -151,6 +152,8 @@ const FinancialReport = () => {
 
     const dateBar = (
         <div className="fr-date-bar d-flex flex-wrap align-items-end gap-2 mb-3 p-2 rounded" style={{ background: '#e8f5e9', color: '#000' }}>
+            <DateRangeLock>
+            <>
             <div>
                 <label className="form-label mb-0 small fw-bold">{tr("ආරම්භක දිනය")}</label>
                 <input type="date" className="form-control form-control-sm" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
@@ -161,6 +164,8 @@ const FinancialReport = () => {
             </div>
             <button type="button" className="btn btn-sm btn-success" onClick={showDateRange}>{tr("පෙන්වන්න")}</button>
             <button type="button" className="btn btn-sm btn-secondary" onClick={clearDateRange} disabled={!appliedRange && !startDate && !endDate}>{tr("අද දිනය")}</button>
+            </>
+            </DateRangeLock>
             <span className="small fw-bold ms-2">
                 {appliedRange ? `${tr("පෙන්වන්නේ")}: ${rangeLabel}` : tr("අද වැඩ කරන දිනය")}
             </span>

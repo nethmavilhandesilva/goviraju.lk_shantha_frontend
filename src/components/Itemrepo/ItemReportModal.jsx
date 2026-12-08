@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ItemReportView from './ItemReportView'; // Adjust the import path
 import api from "../../api";  // 👈 IMPORT THE AXIOS INSTANCE
 import { tr } from '../../i18n';
+import { REPORT_DATE_PASSWORD } from '../common/DateRangeLock';
 
 // The BACKEND_URL constant is no longer strictly needed if api.js sets the baseURL,
 // but we'll keep it as a reminder, though the api instance will use 'http://127.0.0.1:8000/api'
@@ -56,9 +57,9 @@ const ItemReportModal = ({ isOpen, onClose }) => {
   const handlePasswordChange = (e) => {
     const value = e.target.value;
     setPassword(value);
-    setShowDateRange(value === 'nethma123');
+    setShowDateRange(value === REPORT_DATE_PASSWORD);
 
-    if (value !== 'nethma123') {
+    if (value !== REPORT_DATE_PASSWORD) {
       setFilters((prev) => ({ ...prev, start_date: '', end_date: '' }));
     }
   };
