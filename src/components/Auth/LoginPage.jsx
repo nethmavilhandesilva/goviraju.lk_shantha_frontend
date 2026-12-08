@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { signWithDeviceKey } from "../../lib/deviceKey";
 import api from "../../api";
 import { SHOP_NAME, SHOP_PHONE } from "../../config/shop";
 import "./LoginPage.css";
@@ -29,10 +30,22 @@ const LoginPage = () => {
     setError("");
 
     try {
+      // Device lock: sign a one-time challenge with this computer's device key. The server only
+      // checks it for accounts locked to one device; for others it is ignored.
+      let device = {};
+      try {
+        const { data } = await api.get("/login/nonce");
+        const signed = data?.nonce ? await signWithDeviceKey(`${user_id}|${data.nonce}`) : null;
+        if (signed) device = { nonce: data.nonce, device_key: signed.publicKey, device_signature: signed.signature };
+      } catch {
+        // Older server without device lock: log in as before
+      }
+
       const response = await api.post("/login", {
         user_id,
         password,
         password2,
+        ...device,
       });
 
       if (response.data.token) {
