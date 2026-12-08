@@ -172,11 +172,30 @@ const LoanManager = () => {
         }));
     };
 
+    // Description. For other income / expenses a customer or farmer code can be picked (or typed)
+    // in the description box: it is put in front, e.g. "M - වෙනත් වියදම්", so reports show who it was.
+    const [descriptionInput, setDescriptionInput] = useState('');
     const handleDescriptionChange = (selectedOption) => {
+        if (selectedOption?.code) {
+            setForm(prev => {
+                const known = new Set(codeOptionsRef.current.map(o => o.code));
+                const m = String(prev.description || '').match(/^(\S+) - (.*)$/s);
+                let base = m && known.has(m[1]) ? m[2] : (prev.description || '');
+                if (!base) base = prev.loan_type === 'outgoing' ? tr("වෙනත් වියදම්") : tr("වෙනත් ලාභීම/ආදායම්");
+                return { ...prev, description: `${selectedOption.code} - ${base}` };
+            });
+            return;
+        }
         setForm(prev => ({ 
             ...prev, 
             description: selectedOption ? (selectedOption.label || selectedOption.value) : '' 
         }));
+    };
+    // Text typed in the description box and then left (Tab / click away) is kept
+    const handleDescriptionBlur = () => {
+        const typed = descriptionInput.trim();
+        if (typed) setForm(prev => ({ ...prev, description: typed }));
+        setDescriptionInput('');
     };
 
     const handleLoanTypeChange = (e) => {
@@ -341,6 +360,23 @@ const LoanManager = () => {
 
     const customerOptions = useMemo(() => formatCustomerOptions(customersRaw), [customersRaw]);
     const supplierOptions = useMemo(() => formatSupplierOptions(suppliersRaw), [suppliersRaw]);
+    // Customer and farmer codes offered in the description box of other income / expenses
+    const customerCodeOptions = useMemo(() => customerOptions
+        .filter(o => o.shortName)
+        .map(o => ({ value: `customer:${o.shortName}`, label: `${o.shortName}`, code: String(o.shortName).toUpperCase(), shortName: o.shortName })), [customerOptions]);
+    const farmerCodeOptions = useMemo(() => supplierOptions
+        .filter(o => o.shortName)
+        .map(o => ({ value: `farmer:${o.shortName}`, label: `${o.shortName}`, code: String(o.shortName).toUpperCase(), shortName: o.shortName })), [supplierOptions]);
+    const codeOptionsRef = useRef([]);
+    codeOptionsRef.current = [...customerCodeOptions, ...farmerCodeOptions];
+    const descriptionOptions = useMemo(() => {
+        if (!isIncomeOrExpense) return [];
+        return [
+            ...(isExpense ? [{ label: tr("වියදම්"), options: expenseOptions }] : []),
+            { label: tr("ගනුදෙනුකරුවන්"), options: customerCodeOptions },
+            { label: tr("ගොවියන්"), options: farmerCodeOptions },
+        ];
+    }, [isIncomeOrExpense, isExpense, customerCodeOptions, farmerCodeOptions]);
 
     // Enter moves the cursor to the next field instead of submitting the form.
     // For dropdowns, react-select picks the highlighted option first, then focus moves on.
@@ -495,11 +531,20 @@ const LoanManager = () => {
                                     <div className={`col-md-${isIncomeOrExpense ? 8 : 5}`}>
                                         <label className="text-form-label">{tr("විස්තරය")}</label>
                                         <CreatableSelect
-                                            options={isExpense ? expenseOptions : []}
+                                            options={descriptionOptions}
                                             onChange={handleDescriptionChange}
                                             onCreateOption={(inputValue) => {
                                                 setForm(prev => ({ ...prev, description: inputValue }));
+                                                setDescriptionInput('');
                                             }}
+                                            inputValue={descriptionInput}
+                                            onInputChange={(v, { action }) => {
+                                                if (action === 'input-change') setDescriptionInput(v);
+                                                else if (action === 'menu-close' || action === 'set-value') setDescriptionInput('');
+                                            }}
+                                            onBlur={handleDescriptionBlur}
+                                            filterOption={(option, text) => !option.data?.code ? option.label.toLowerCase().includes(text.toLowerCase().trim()) : customFilter(option, text)}
+                                            formatCreateLabel={(inputValue) => `${tr("භාවිතා කරන්න:")} ${inputValue}`}
                                             value={
                                                 (isExpense && expenseOptions.find(opt => opt.label === form.description)) || 
                                                 (form.description ? { value: form.description, label: form.description } : null)

@@ -15,7 +15,15 @@ const FinancialReport = () => {
     const [openingCash, setOpeningCash] = useState(() => {
         try { return localStorage.getItem('financial_opening_cash') || '0'; } catch { return '0'; }
     });
-    const [appliedOpeningCash, setAppliedOpeningCash] = useState(() => parseFloat(openingCash) || 0);
+    const [savedOpeningCash, setSavedOpeningCash] = useState(() => parseFloat(openingCash) || 0);
+    // Date range: empty = the open working day (as before); past days come from sales history
+    const [startDate, setStartDate] = useState('');
+    const [endDate, setEndDate] = useState('');
+    const [appliedRange, setAppliedRange] = useState(null); // { start, end } once "Show" is pressed
+    // Drawer cash for a chosen past date range (typed here, not saved)
+    const [rangeCash, setRangeCash] = useState('0');
+    const [appliedRangeCash, setAppliedRangeCash] = useState(0);
+    const appliedOpeningCash = appliedRange ? appliedRangeCash : savedOpeningCash;
 
     // State for financial report
     const [financialData, setFinancialData] = useState({
@@ -41,8 +49,26 @@ const FinancialReport = () => {
 
     useEffect(() => {
         fetchSettings();
-        fetchFinancialReport();
     }, []);
+
+    useEffect(() => {
+        fetchFinancialReport(appliedRange);
+    }, [appliedRange]);
+
+    const showDateRange = () => {
+        if (!startDate && !endDate) return;
+        const start = startDate || endDate;
+        const end = endDate || startDate;
+        setRangeCash('0');
+        setAppliedRangeCash(0);
+        setAppliedRange(start <= end ? { start, end } : { start: end, end: start });
+    };
+
+    const clearDateRange = () => {
+        setStartDate('');
+        setEndDate('');
+        setAppliedRange(null);
+    };
 
     // Fetch company name and report date from backend
     const fetchSettings = async () => {
@@ -60,10 +86,12 @@ const FinancialReport = () => {
         }
     };
 
-    const fetchFinancialReport = async () => {
+    const fetchFinancialReport = async (range) => {
         try {
             setLoading(true);
-            const response = await api.get('/financial-report');
+            setError('');
+            const params = range ? { start_date: range.start, end_date: range.end } : {};
+            const response = await api.get('/financial-report', { params });
             if (response.data.success) {
                 const data = response.data.data;
                 setLoanRows(data.loanRows || []);
@@ -99,7 +127,11 @@ const FinancialReport = () => {
 
 
     const applyOpeningCash = () => {
-        setAppliedOpeningCash(parseFloat(openingCash) || 0);
+        if (appliedRange) {
+            setAppliedRangeCash(parseFloat(rangeCash) || 0);
+            return;
+        }
+        setSavedOpeningCash(parseFloat(openingCash) || 0);
         try { localStorage.setItem('financial_opening_cash', openingCash); } catch { /* ignore */ }
     };
 
@@ -110,6 +142,30 @@ const FinancialReport = () => {
             maximumFractionDigits: 2
         });
     };
+
+    const rangeLabel = appliedRange
+        ? (appliedRange.start === appliedRange.end ? appliedRange.start : `${appliedRange.start} – ${appliedRange.end}`)
+        : '';
+    const multiDay = !!appliedRange && appliedRange.start !== appliedRange.end;
+    const headerDate = appliedRange ? rangeLabel : financialData.reportDate;
+
+    const dateBar = (
+        <div className="fr-date-bar d-flex flex-wrap align-items-end gap-2 mb-3 p-2 rounded" style={{ background: '#e8f5e9', color: '#000' }}>
+            <div>
+                <label className="form-label mb-0 small fw-bold">{tr("ආරම්භක දිනය")}</label>
+                <input type="date" className="form-control form-control-sm" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </div>
+            <div>
+                <label className="form-label mb-0 small fw-bold">{tr("අවසන් දිනය")}</label>
+                <input type="date" className="form-control form-control-sm" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </div>
+            <button type="button" className="btn btn-sm btn-success" onClick={showDateRange}>{tr("පෙන්වන්න")}</button>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={clearDateRange} disabled={!appliedRange && !startDate && !endDate}>{tr("අද දිනය")}</button>
+            <span className="small fw-bold ms-2">
+                {appliedRange ? `${tr("පෙන්වන්නේ")}: ${rangeLabel}` : tr("අද වැඩ කරන දිනය")}
+            </span>
+        </div>
+    );
 
     if (loading) return (
         <Layout>
@@ -125,6 +181,7 @@ const FinancialReport = () => {
     if (error) return (
         <Layout>
             <div className="container mt-4">
+                {dateBar}
                 <div className="alert alert-danger">{error}</div>
             </div>
         </Layout>
@@ -151,7 +208,7 @@ const FinancialReport = () => {
         const n = (v) => escapeHtml(formatNumber(v));
         const row = (label, received, paid) => `<tr><td>${escapeHtml(label)}</td><td class="r">${received}</td><td class="r">${paid}</td></tr>`;
         const loanRowsHtml = loanRows.map(r => row(
-            r.description,
+            multiDay && r.date ? `${r.date}  ${r.description}` : r.description,
             r.received ? n(Math.abs(r.received)) : '',
             r.paid ? n(Math.abs(r.paid)) : ''
         )).join('');
@@ -159,7 +216,7 @@ const FinancialReport = () => {
             <div class="op-head">
                 <div class="op-shop">${escapeHtml(financialData.companyName)}</div>
                 <div class="op-title">${escapeHtml(tr("විකුණුම් වාර්තාව"))}</div>
-                <div class="op-date">${escapeHtml(financialData.reportDate)}</div>
+                <div class="op-date">${escapeHtml(headerDate)}</div>
             </div>
             <div class="op-grid">
                 <div class="op-kv"><span>${escapeHtml(tr("මුළු වෙළදාමේ එකතුව :"))}</span><span>${n(salesTotal)}</span></div>
@@ -214,10 +271,12 @@ const FinancialReport = () => {
                         <h2 style={{ margin: 0, fontWeight: '700' }}>{financialData.companyName}</h2>
                         <h4 style={{ margin: 0 }}>{tr("📄 විකුණුම් වාර්තාව")}</h4>
                         <div>
-                            <span>{financialData.reportDate}</span>
+                            <span>{headerDate}</span>
                             <button className="btn btn-light btn-sm ms-2" onClick={handlePrint}>{tr("🖨️ මුද්‍රණය")}</button>
                         </div>
                     </div>
+
+                    {dateBar}
 
                     {/* Summary: sales, commission profit, farmers' payout */}
                     <div className="fr-summary">
@@ -271,8 +330,8 @@ const FinancialReport = () => {
                                     <input
                                         type="number"
                                         className="fr-opening-input"
-                                        value={openingCash}
-                                        onChange={(e) => setOpeningCash(e.target.value)}
+                                        value={appliedRange ? rangeCash : openingCash}
+                                        onChange={(e) => (appliedRange ? setRangeCash : setOpeningCash)(e.target.value)}
                                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyOpeningCash(); } }}
                                         onFocus={(e) => e.target.select()}
                                     />
@@ -292,6 +351,7 @@ const FinancialReport = () => {
                         <table>
                             <thead>
                                 <tr>
+                                    {multiDay && <th>{tr("දිනය")}</th>}
                                     <th>{tr("විස්තරය")}</th>
                                     <th>{tr("ලැබීම")}</th>
                                     <th>{tr("ගෙවීම")}</th>
@@ -299,9 +359,10 @@ const FinancialReport = () => {
                             </thead>
                             <tbody>
                                 {loanRows.length === 0 ? (
-                                    <tr><td colSpan="3" className="text-center">{tr("ණය වාර්තා නැත")}</td></tr>
+                                    <tr><td colSpan={multiDay ? 4 : 3} className="text-center">{tr("ණය වාර්තා නැත")}</td></tr>
                                 ) : loanRows.map((row, index) => (
                                     <tr key={index}>
+                                        {multiDay && <td>{row.date}</td>}
                                         <td>{row.description}</td>
                                         <td className="text-end">{row.received ? formatNumber(Math.abs(row.received)) : ''}</td>
                                         <td className="text-end">{row.paid ? formatNumber(Math.abs(row.paid)) : ''}</td>
