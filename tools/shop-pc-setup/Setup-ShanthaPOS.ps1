@@ -1,7 +1,7 @@
 # Shantha Traders POS - shop computer setup (Windows)
 # - checks that the device-lock version of the system is live
 # - creates a dedicated Chrome profile for the POS (the device key lives in this profile)
-# - creates a desktop shortcut "Shantha Traders POS" (direct printing, same profile every time)
+# - creates a desktop shortcut "Shantha Traders POS" (same profile every time)
 # - optionally starts the POS when Windows starts
 # - opens the login page so pos12345 can be registered to this computer
 
@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Force -Path $ProfileDir | Out-Null
 Say "[OK] POS Chrome profile: $ProfileDir" 'Green'
 
 # 4. Desktop shortcut (same profile + direct printing every time)
-$arguments = "--user-data-dir=`"$ProfileDir`" --kiosk-printing --start-maximized --no-first-run --no-default-browser-check `"$AppUrl`""
+$arguments = "--user-data-dir=`"$ProfileDir`" --start-maximized --no-first-run --no-default-browser-check `"$AppUrl`""
 $shell = New-Object -ComObject WScript.Shell
 $desktop = [Environment]::GetFolderPath('Desktop')
 $lnkPath = Join-Path $desktop "$ShortcutName.lnk"
