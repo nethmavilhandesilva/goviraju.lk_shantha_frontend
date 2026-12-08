@@ -34,8 +34,13 @@ const DayProcessModal = ({ isOpen, onClose }) => {
         setIsLoading(true);
 
         try {
+            // Morning drawer cash typed on the financial report screen, for the day end email
+            let openingCash = null;
+            try { openingCash = localStorage.getItem('financial_opening_cash'); } catch { /* ignore */ }
+
             const response = await api.post('/sales/process-day', {
                 date: processDate,
+                opening_cash: openingCash !== null && openingCash !== '' ? parseFloat(openingCash) || 0 : null,
             });
 
             if (response.data.success) {
