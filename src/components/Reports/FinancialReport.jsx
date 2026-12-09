@@ -96,6 +96,7 @@ const FinancialReport = () => {
             if (response.data.success) {
                 const data = response.data.data;
                 setLoanRows(data.loanRows || []);
+                if (!range) syncOpeningCash(data.openingCash);
                 setFinancialData(prev => ({
                     ...prev,
                     totalDr: data.totalDr || 0,
@@ -127,6 +128,28 @@ const FinancialReport = () => {
     };
 
 
+    // The drawer cash is saved on the server for the working day, so the day end email
+    // (sent by Process Day from any computer) uses exactly the figure shown here.
+    const saveOpeningCashToServer = (amount) => {
+        api.post('/financial-report/opening-cash', { amount }).catch(err => console.error('Could not save drawer cash:', err));
+    };
+
+    // Server value wins; if none is saved yet, the value on this computer is shown and saved
+    const syncOpeningCash = (serverValue) => {
+        if (serverValue !== null && serverValue !== undefined) {
+            const v = String(serverValue);
+            setOpeningCash(v);
+            setSavedOpeningCash(parseFloat(v) || 0);
+            try { localStorage.setItem('financial_opening_cash', v); } catch { /* ignore */ }
+        } else {
+            let local = '0';
+            try { local = localStorage.getItem('financial_opening_cash') || '0'; } catch { /* ignore */ }
+            setOpeningCash(local);
+            setSavedOpeningCash(parseFloat(local) || 0);
+            saveOpeningCashToServer(parseFloat(local) || 0);
+        }
+    };
+
     const applyOpeningCash = () => {
         if (appliedRange) {
             setAppliedRangeCash(parseFloat(rangeCash) || 0);
@@ -134,6 +157,7 @@ const FinancialReport = () => {
         }
         setSavedOpeningCash(parseFloat(openingCash) || 0);
         try { localStorage.setItem('financial_opening_cash', openingCash); } catch { /* ignore */ }
+        saveOpeningCashToServer(parseFloat(openingCash) || 0);
     };
 
     const formatNumber = (num) => {

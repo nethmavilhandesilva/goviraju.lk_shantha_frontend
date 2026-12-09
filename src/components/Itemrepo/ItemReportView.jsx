@@ -61,7 +61,7 @@ const ItemReportView = ({ reportData, onClose }) => {
 
     const handleExportExcel = () => {
         const excelData = [];
-        excelData.push([tr("බිල් අංකය"), tr("මලු"), tr("බර (kg)"), tr("මිල (Rs/kg)"), tr("එකතුව (Rs)"), tr("ගෙණුම්කරු"), tr("කේතය")]);
+        excelData.push([tr("බිල් අංකය"), tr("මලු"), tr("බර (kg)"), tr("මිල (Rs/kg)"), tr("එකතුව (Rs)"), tr("ගෙණුම්කරු"), tr("අයිතිය"), tr("කේතය")]);
 
         sales.forEach(sale => {
             excelData.push([
@@ -71,6 +71,7 @@ const ItemReportView = ({ reportData, onClose }) => {
                 Number(sale.price_per_kg).toFixed(2),
                 Number(sale.total).toFixed(2),
                 sale.customer_code,
+                sale.supplier_code || '',
                 sale.code
             ]);
         });
@@ -81,6 +82,7 @@ const ItemReportView = ({ reportData, onClose }) => {
             totals.total_weight.toFixed(2),
             '',
             totals.total_amount.toFixed(2),
+            '',
             '',
             ''
         ]);
@@ -147,6 +149,7 @@ const ItemReportView = ({ reportData, onClose }) => {
                             <th>{tr("මිල (Rs/kg)")}</th>
                             <th>{tr("එකතුව (Rs)")}</th>
                             <th>{tr("ගෙණුම්කරු")}</th>
+                            <th>{tr("අයිතිය")}</th>
                             <th>{tr("කේතය")}</th>
                         </tr>
                     </thead>
@@ -160,6 +163,7 @@ const ItemReportView = ({ reportData, onClose }) => {
                                 <td className="text-end">{Number(sale.price_per_kg).toFixed(2)}</td>
                                 <td className="text-end">{Number(sale.total).toFixed(2)}</td>
                                 <td>{sale.customer_code}</td>
+                                <td>{sale.supplier_code}</td>
                                 <td>{sale.item_code}</td>
                             </tr>
                         ))}
@@ -173,7 +177,7 @@ const ItemReportView = ({ reportData, onClose }) => {
                             <td className="text-end">{totals.total_weight.toFixed(2)}</td>
                             <td></td>
                             <td className="text-end">{totals.total_amount.toFixed(2)}</td>
-                            <td colSpan="2"></td>
+                            <td colSpan="3"></td>
                         </tr>
                     </tfoot>
                 </table>
