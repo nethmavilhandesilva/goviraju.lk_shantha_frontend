@@ -58,6 +58,12 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
         }
     };
 
+    // Records deleted after their SUPPLIER bill was printed (customer bill may not be printed)
+    const supplierBillText = (e) => !e.supplier_bill_no ? '' :
+        (e.supplier_bill_no === 'Y' ? tr("සැපයුම් බිල මුද්‍රිත") : `${tr("සැපයුම් බිල")} #${e.supplier_bill_no}`);
+    const billText = (e) => [e.bill_no || (e.supplier_bill_no ? '-' : ''), supplierBillText(e) ? `(${supplierBillText(e)})` : ''].filter(Boolean).join(' ');
+    const typeText = (e) => getTypeDisplay(e.type) + (e.supplier_bill_no && e.type === 'deleted' ? ` – ${tr("සැපයුම් බිල මුද්‍රිත")}` : '');
+
     const getTypeColor = (type) => {
         switch(type){
             case 'original': return '#28a745';
@@ -79,9 +85,9 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 <td class="r"${changed}>${escapeHtml(Number(e.price_per_kg).toFixed(2))}</td>
                 <td class="c"${changed}>${escapeHtml(e.packs)}</td>
                 <td class="r"${changed}>${escapeHtml(Number(e.total).toFixed(2))}</td>
-                <td class="c">${escapeHtml(e.bill_no)}</td>
+                <td class="c">${escapeHtml(billText(e))}</td>
                 <td class="c">${escapeHtml((e.customer_code || '').toUpperCase())}</td>
-                <td class="c b">${escapeHtml(getTypeDisplay(e.type))}</td>
+                <td class="c b">${escapeHtml(typeText(e))}</td>
                 <td class="c">${escapeHtml(e.type === 'original' ? formatDate(e.original_created_at, true) : formatDate(e.Date))}</td>
             </tr>`;
         }).join('');
@@ -136,9 +142,9 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                     Number(entry.price_per_kg).toFixed(2),
                     entry.packs,
                     Number(entry.total).toFixed(2),
-                    entry.bill_no,
+                    billText(entry),
                     entry.customer_code?.toUpperCase() || '-',
-                    getTypeDisplay(entry.type),
+                    typeText(entry),
                     entry.type === 'original' ? formatDate(entry.original_created_at, true) : formatDate(entry.Date)
                 ]);
             });
@@ -232,9 +238,19 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{Number(entry.price_per_kg).toFixed(2)}</td>
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{entry.packs}</td>
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{Number(entry.total).toFixed(2)}</td>
-                                    <td>{entry.bill_no}</td>
+                                    <td>
+                                        {entry.bill_no || (entry.supplier_bill_no ? '-' : '')}
+                                        {entry.supplier_bill_no && (
+                                            <div className="small fw-bold" style={{ color: '#6f42c1' }}>{supplierBillText(entry)}</div>
+                                        )}
+                                    </td>
                                     <td>{entry.customer_code?.toUpperCase()}</td>
-                                    <td style={{color:getTypeColor(entry.type), fontWeight:'bold'}}>{getTypeDisplay(entry.type)}</td>
+                                    <td style={{color:getTypeColor(entry.type), fontWeight:'bold'}}>
+                                        {getTypeDisplay(entry.type)}
+                                        {entry.supplier_bill_no && entry.type === 'deleted' && (
+                                            <div className="small" style={{ color: '#6f42c1' }}>{tr("සැපයුම් බිල මුද්‍රිත")}</div>
+                                        )}
+                                    </td>
                                     <td>{entry.type==='original'?formatDate(entry.original_created_at,true):formatDate(entry.Date)}</td>
                                 </tr>
                             ))
