@@ -252,13 +252,6 @@ const LoginPage = () => {
                 tr("පිවිසෙන්න · Sign In →")
               )}
             </button>
-
-            <div className="lp-register">
-              New user?{" "}
-              <a href={`${APP_BASE}/register`} className="lp-link">
-                Create an account
-              </a>
-            </div>
           </form>
 
           <div className="lp-hint">Demo: admin / password123</div>
