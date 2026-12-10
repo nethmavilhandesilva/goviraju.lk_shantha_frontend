@@ -64,6 +64,8 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     const billText = (e) => [e.bill_no || (e.supplier_bill_no ? '-' : ''), supplierBillText(e) ? `(${supplierBillText(e)})` : ''].filter(Boolean).join(' ');
     const typeText = (e) => getTypeDisplay(e.type) + (e.supplier_bill_no && e.type === 'deleted' ? ` – ${tr("සැපයුම් බිල මුද්‍රිත")}` : '');
 
+    const kuliyaText = (e) => (e.kuliya === null || e.kuliya === undefined ? '' : Number(e.kuliya).toFixed(2));
+
     const getTypeColor = (type) => {
         switch(type){
             case 'original': return '#28a745';
@@ -85,6 +87,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 <td class="r"${changed}>${escapeHtml(Number(e.price_per_kg).toFixed(2))}</td>
                 <td class="c"${changed}>${escapeHtml(e.packs)}</td>
                 <td class="r"${changed}>${escapeHtml(Number(e.total).toFixed(2))}</td>
+                <td class="r"${changed}>${escapeHtml(kuliyaText(e))}</td>
                 <td class="c">${escapeHtml(billText(e))}</td>
                 <td class="c">${escapeHtml((e.customer_code || '').toUpperCase())}</td>
                 <td class="c b">${escapeHtml(typeText(e))}</td>
@@ -106,11 +109,11 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                 <thead><tr>
                     <th>${escapeHtml(tr("විකුණුම්කරු"))}</th><th>${escapeHtml(tr("වර්ගය"))}</th>
                     <th class="r">${escapeHtml(tr("බර"))}</th><th class="r">${escapeHtml(tr("මිල"))}</th>
-                    <th class="c">${escapeHtml(tr("මලු"))}</th><th class="r">${escapeHtml(tr("මුළු මුදල"))}</th>
+                    <th class="c">${escapeHtml(tr("මලු"))}</th><th class="r">${escapeHtml(tr("මුළු මුදල"))}</th><th class="r">${escapeHtml(tr("කුලිය"))}</th>
                     <th class="c">${escapeHtml(tr("බිල්පත් අංකය"))}</th><th class="c">${escapeHtml(tr("පාරිභෝගික කේතය"))}</th>
                     <th class="c">${escapeHtml(tr("වර්ගය (type)"))}</th><th class="c">${escapeHtml(tr("දිනය සහ වේලාව"))}</th>
                 </tr></thead>
-                <tbody>${rows || `<tr><td colspan="10" class="c">${escapeHtml(tr("සටහන් කිසිවක් සොයාගෙන නොමැත"))}</td></tr>`}</tbody>
+                <tbody>${rows || `<tr><td colspan="11" class="c">${escapeHtml(tr("සටහන් කිසිවක් සොයාගෙන නොමැත"))}</td></tr>`}</tbody>
             </table>`;
         return onePageDocument({ title: tr("වෙනස්කිරීම් වාර්තාව"), body, landscape: true });
     };
@@ -129,7 +132,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
     const handleExportExcel = () => {
         const excelData = [];
         excelData.push([
-            tr("විකුණුම්කරු"), tr("වර්ගය"), tr("බර"), tr("මිල"), tr("මලු"), tr("මුළු මුදල"), 
+            tr("විකුණුම්කරු"), tr("වර්ගය"), tr("බර"), tr("මිල"), tr("මලු"), tr("මුළු මුදල"), tr("කුලිය"), 
             tr("බිල්පත් අංකය"), tr("පාරිභෝගික කේතය"), tr("වර්ගය (type)"), tr("දිනය සහ වේලාව")
         ]);
 
@@ -142,6 +145,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                     Number(entry.price_per_kg).toFixed(2),
                     entry.packs,
                     Number(entry.total).toFixed(2),
+                    kuliyaText(entry),
                     billText(entry),
                     entry.customer_code?.toUpperCase() || '-',
                     typeText(entry),
@@ -222,6 +226,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                             <th>{tr("මිල")}</th>
                             <th>{tr("මලු")}</th>
                             <th>{tr("මුළු මුදල")}</th>
+                            <th>{tr("කුලිය")}</th>
                             <th>{tr("බිල්පත් අංකය")}</th>
                             <th>{tr("පාරිභෝගික කේතය")}</th>
                             <th>{tr("වර්ගය (type)")}</th>
@@ -238,6 +243,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{Number(entry.price_per_kg).toFixed(2)}</td>
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{entry.packs}</td>
                                     <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{Number(entry.total).toFixed(2)}</td>
+                                    <td style={entry.type==='updated'?{color:'orange', fontWeight:'bold'}:{}}>{kuliyaText(entry)}</td>
                                     <td>
                                         {entry.bill_no || (entry.supplier_bill_no ? '-' : '')}
                                         {entry.supplier_bill_no && (
@@ -256,7 +262,7 @@ const SalesAdjustmentReportView = ({ reportData, onClose }) => {
                             ))
                         ) : (
                             <tr>
-                                <td colSpan="10" className="text-center">{tr("සටහන් කිසිවක් සොයාගෙන නොමැත")}</td>
+                                <td colSpan="11" className="text-center">{tr("සටහන් කිසිවක් සොයාගෙන නොමැත")}</td>
                             </tr>
                         )}
                     </tbody>
