@@ -6,6 +6,7 @@ import Sidebar from '../Sidebar';
 import { APP_BASE } from '../../config/paths';
 import { tr } from '../../i18n';
 import DateRangeLock from '../common/DateRangeLock';
+import LoanSmsPanel, { LOAN_SMS_CSS } from './LoanSmsPanel';
 
 const formatCustomerOptions = (customers) => customers.map(c => ({
     value: c.id,
@@ -307,6 +308,21 @@ const LoanManager = () => {
         });
     };
 
+    // 📱 SMS button: text.lk settings / monthly SMS / log, with the live text.lk balance
+    const [showSms, setShowSms] = useState(false);
+    const [smsWorking, setSmsWorking] = useState(null);   // null = not known yet
+    const [smsBalance, setSmsBalance] = useState(null);
+    const onSmsBalance = useCallback((b) => setSmsBalance(b?.ok ? b.balance : null), []);
+    const loadSmsBalance = useCallback(() => {
+        api.get('/loan-sms/balance').then(r => onSmsBalance(r.data)).catch(() => {});
+    }, [onSmsBalance]);
+    useEffect(() => {
+        api.get('/loan-sms/settings').then(({ data }) => {
+            setSmsWorking(!!data.working);
+            if (data.working) loadSmsBalance();
+        }).catch(() => setSmsWorking(false));
+    }, [loadSmsBalance]);
+
     // Loan given / settled: who gets the SMS (customer or farmer saved in the database with a phone)
     const [smsNote, setSmsNote] = useState('');
     const smsParty = useMemo(() => {
@@ -345,6 +361,7 @@ const LoanManager = () => {
             const res = await api({ url, method: 'POST', data: payload });
             const sms = !isEditMode ? res?.data?.sms : null;
             setSmsNote(sms?.message || '');
+            if (sms?.status === 'queued') setTimeout(loadSmsBalance, 6000); // balance after the SMS goes
             
             // ⭐ Pass the current description back into the reset function
             handleCancelEdit(currentDescription);
@@ -458,7 +475,25 @@ const LoanManager = () => {
                 `}</style>
 
                 <div className="custom-card">
-                    <h3 className="mb-4">{tr("ණය කළමනාකරණ පුවරුව")}</h3>
+                    <style>{LOAN_SMS_CSS}</style>
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+                        <h3 className="m-0">{tr("ණය කළමනාකරණ පුවරුව")}</h3>
+                        <button
+                            type="button"
+                            className={`btn fw-bold ${smsWorking ? 'btn-success' : 'btn-outline-light'}`}
+                            onClick={() => setShowSms(true)}
+                            title={smsWorking ? 'SMS ක්‍රියාත්මකයි' : 'text.lk විස්තර ඇතුළත් කරන්න'}
+                        >
+                            📱 SMS{smsWorking === false ? ' ⚠ සකසා නැත' : smsWorking ? (smsBalance != null ? ` ✓ · ශේෂය ${smsBalance}` : ' ✓') : ''}
+                        </button>
+                    </div>
+                    {showSms && (
+                        <LoanSmsPanel
+                            onClose={() => setShowSms(false)}
+                            onSettingsChanged={(st) => setSmsWorking(!!st?.working)}
+                            onBalance={onSmsBalance}
+                        />
+                    )}
 
                     <form ref={formRef} onSubmit={e => handleSubmit(e, isReturns)} onKeyDown={handleFormKeyDown} className="p-3 border border-2 border-dark rounded bg-custom-dark">
                         <div className="row gy-2">
