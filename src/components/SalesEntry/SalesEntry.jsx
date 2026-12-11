@@ -808,6 +808,27 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // in the app refreshes them.
     const { data: customers = EMPTY_LIST } = useMaster('customers');
     const { data: items = EMPTY_LIST } = useMaster('items');
+
+    // Dropdown options are built only when the list or the typed text changes. The screen re-renders
+    // every few seconds (live sales refresh); new option objects on each render made react-select
+    // lose the highlighted option and jump the highlight back to the top of the list.
+    const itemSearchInput = state.itemSearchInput;
+    const itemOptions = useMemo(() => [...items]
+        .filter(item => {
+            if (!itemSearchInput) return true;
+            return String(item.no).toUpperCase().startsWith(itemSearchInput.toUpperCase());
+        })
+        .sort((a, b) => {
+            const isANumeric = !isNaN(a.no);
+            const isBNumeric = !isNaN(b.no);
+            if (isANumeric && !isBNumeric) return 1;
+            if (!isANumeric && isBNumeric) return -1;
+            return String(a.no).toUpperCase().localeCompare(String(b.no).toUpperCase());
+        })
+        .map(item => ({ value: item.no, label: `${item.no} - ${item.type}`, item })), [items, itemSearchInput]);
+    const customerOptions = useMemo(() => customers
+        .filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase())
+        .map(c => ({ value: c.short_name, label: `${c.short_name}` })), [customers, customerSearchInput]);
     const { data: suppliers = EMPTY_LIST } = useMaster('suppliers');
 
     // Keep the open sales list in the in-memory cache so coming back to this screen is instant
@@ -2764,7 +2785,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                             </div>
                                         </div>
                                         <div style={{ flex: '0 0 150px', minWidth: '120px', marginLeft: '-100px' }}>
-                                            <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customers.filter(c => !customerSearchInput || c.short_name.charAt(0).toUpperCase() === customerSearchInput.charAt(0).toUpperCase()).map(c => ({ value: c.short_name, label: `${c.short_name}` }))} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr("පාරිභෝගිකයා තෝරන්න")} isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
+                                            <Select id="customer_code_select" ref={refs.customer_code_select} value={formData.customer_code ? { value: formData.customer_code, label: `${formData.customer_code}` } : null} onChange={handleCustomerSelect} options={customerOptions} onInputChange={(v, { action }) => action === "input-change" && updateState({ customerSearchInput: v.toUpperCase() })} inputValue={customerSearchInput} placeholder={tr("පාරිභෝගිකයා තෝරන්න")} isClearable isSearchable styles={{ control: b => ({ ...b, minHeight: "36px", height: "36px", fontSize: "25px", backgroundColor: "white", borderColor: "#4a5568", borderRadius: "0.5rem" }), valueContainer: b => ({ ...b, padding: "0 6px", height: "36px" }), placeholder: b => ({ ...b, fontSize: "12px", color: "#a0aec0" }), input: b => ({ ...b, fontSize: "12px", color: "black", fontWeight: "bold" }), singleValue: b => ({ ...b, color: "black", fontSize: "12px", fontWeight: "bold" }), option: (b, s) => ({ ...b, color: "black", fontWeight: "bold", fontSize: "12px", backgroundColor: s.isFocused ? "#e5e7eb" : "white", cursor: "pointer" }) }} />
                                         </div>
                                         <div style={{ flex: '0 0 60px', minWidth: '120px' }}>
                                             <input id="price_per_kg" ref={refs.price_per_kg} name="price_per_kg" type="text" value={formData.price_per_kg} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && handleInputChange('price_per_kg', e.target.value)} onKeyDown={(e) => handleKeyDown(e, "price_per_kg")} placeholder={tr("එකවර මිල")} className="px-2 py-1 uppercase font-bold text-sm w-full border rounded bg-white text-black placeholder-gray-500" style={{ backgroundColor: '#0d0d4d', border: '1px solid #4a5568', color: 'white', height: '36px', fontSize: '1rem', padding: '0 0.75rem', borderRadius: '0.5rem', boxSizing: 'border-box' }} />
@@ -2784,20 +2805,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                         {/* Above the customer section (20) but below pop-up windows (Bootstrap modals are 1055); its list opens in its own layer */}
                                         <div style={{ gridColumnStart: 5, gridColumnEnd: 7, marginLeft: "-120px", marginRight: "-2px", position: "relative", zIndex: 30 }}>
                                             {(() => {
-                                                const currentFilteredOptions = [...items]
-                                                    .filter(item => {
-                                                        if (!state.itemSearchInput) return true;
-                                                        const input = state.itemSearchInput.toUpperCase();
-                                                        return String(item.no).toUpperCase().startsWith(input);
-                                                    })
-                                                    .sort((a, b) => {
-                                                        const isANumeric = !isNaN(a.no);
-                                                        const isBNumeric = !isNaN(b.no);
-                                                        if (isANumeric && !isBNumeric) return 1;
-                                                        if (!isANumeric && isBNumeric) return -1;
-                                                        return String(a.no).toUpperCase().localeCompare(String(b.no).toUpperCase());
-                                                    })
-                                                    .map(item => ({ value: item.no, label: `${item.no} - ${item.type}`, item }));
+                                                const currentFilteredOptions = itemOptions;
 
                                                 return (
                                                     <Select
