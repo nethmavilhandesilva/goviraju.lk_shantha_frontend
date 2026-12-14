@@ -1000,7 +1000,7 @@ private function sendSupplierSMS($to, $supplierCode, $billNo, $salesRecords, $to
     }
  public function processDay(Request $request)
 {
-    $recipientEmails = ['nethmavilhan2005@gmail.com', 'thrcorner@gmail.com'];
+    $recipientEmails = ['thrcorner@gmail.com'];
 
     // Use selected date from frontend
     $processLogDate = $request->input('date') ?? now()->toDateString();
