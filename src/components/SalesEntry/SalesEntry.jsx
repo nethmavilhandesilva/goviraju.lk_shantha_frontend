@@ -15,6 +15,9 @@ import { useMaster, queryClient, salesKey } from '../../lib/queryClient';
 
 const EMPTY_LIST = [];
 
+// How often the billing screen re-reads the open sales list (other PCs' bills show up within this time)
+const SALES_POLL_MS = 15000;
+
 const routes = {
     nextBillNo: "/sales/next-bill-no",
     emailBill: "/sales/email-bill",
@@ -847,10 +850,13 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // Bumped on every local change to the list; a poll response that started before a local
     // change is discarded so it can't wipe out a record that was just saved/printed.
     const localSalesVersionRef = useRef(0);
+    const salesFetchInFlightRef = useRef(false);
+    const lastSalesSignatureRef = useRef('');
     const commitAllSales = (updater) => {
         const next = typeof updater === 'function' ? updater(allSalesRef.current) : updater;
         allSalesRef.current = next;
         localSalesVersionRef.current += 1;
+        lastSalesSignatureRef.current = ''; // local change: the next refresh must apply the server's list
         setState(prev => ({ ...prev, allSales: next }));
     };
 
@@ -1267,30 +1273,41 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // the response is older than what is on screen, so it is dropped; the next poll catches up.
     // Records still being saved (pending rows) are kept on screen.
     const fetchSalesOnly = async () => {
+        // Only one refresh at a time: if the server is slow, refreshes must not pile up behind each other
+        if (salesFetchInFlightRef.current) return;
+        salesFetchInFlightRef.current = true;
         const versionAtStart = localSalesVersionRef.current;
         try {
             const res = await api.get(routes.sales);
             if (localSalesVersionRef.current !== versionAtStart) return;
             const salesData = res.data.data || res.data.sales || res.data || [];
             if (!Array.isArray(salesData)) return;
+            // Nothing changed since the last refresh: keep the same list, so the screen is not
+            // rebuilt every few seconds for nothing (that got slower as the day's bills grew)
+            const signature = JSON.stringify(salesData);
+            if (signature === lastSalesSignatureRef.current) return;
+            lastSalesSignatureRef.current = signature;
             const pendingRows = allSalesRef.current.filter(s => s._pending);
             allSalesRef.current = pendingRows.length ? [...salesData, ...pendingRows] : salesData;
             setState(prev => ({ ...prev, allSales: allSalesRef.current }));
         } catch (error) {
             console.error("Failed to refresh sales data:", error);
+        } finally {
+            salesFetchInFlightRef.current = false;
         }
     };
 
     // Poll the database periodically so the printed/unprinted sidebars stay live without reloading the page.
-    // Skipped while saves are in flight or the print window is open, so the poll never competes
-    // with the requests the cashier is actually waiting on.
+    // Skipped while saves are in flight, the print window is open or this tab is not visible, so the poll
+    // never competes with the requests the cashier is actually waiting on. (The server handles one request
+    // at a time, so every extra poll delays saves and prints on all PCs.)
     const printJobOpenRef = useRef(false);
     printJobOpenRef.current = !!printJob;
     useEffect(() => {
         const interval = setInterval(() => {
-            if (pendingSaveRequestsRef.current.length > 0 || printJobOpenRef.current) return;
+            if (document.hidden || pendingSaveRequestsRef.current.length > 0 || printJobOpenRef.current) return;
             fetchSalesOnly();
-        }, 5000);
+        }, SALES_POLL_MS);
         return () => clearInterval(interval);
     }, []);
 
