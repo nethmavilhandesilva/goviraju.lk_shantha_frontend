@@ -17,6 +17,8 @@ const EMPTY_LIST = [];
 
 // How often the billing screen re-reads the open sales list (other PCs' bills show up within this time)
 const SALES_POLL_MS = 15000;
+// Bill buttons drawn per sidebar before "show more"
+const SIDEBAR_PAGE = 150;
 
 const routes = {
     nextBillNo: "/sales/next-bill-no",
@@ -145,44 +147,50 @@ const BreakdownDisplay = ({ sale, formatDecimal }) => {
 
 //customer list section
 const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange, selectedPrintedCustomer, selectedUnprintedCustomer, handleCustomerClick, formatDecimal, allSales, lastUpdate, isCashFilterActive, toggleCashFilter }) => {
-    const getPrintedCustomerGroups = () => {
+    // Groups (and each group's sales) are built in ONE pass over the day's sales and kept until the
+    // sales change. The list used to scan all sales again for every bill it showed, so drawing it
+    // cost bills × sales: fine in the morning, very slow by evening (and it ran on every click,
+    // refresh and window focus).
+    const { printedCustomerGroups, unprintedCustomerMap, salesByGroup } = useMemo(() => {
         const groups = {};
-        allSales.filter(s => s.bill_printed === 'Y' && s.bill_no).forEach(sale => {
-
-            // --- UPDATED FILTER LOGIC ---
-            if (type === "printed") {
+        const customerMap = {};
+        const byGroup = new Map();
+        if (type === "printed") {
+            for (const sale of allSales) {
+                if (sale.bill_printed !== 'Y' || !sale.bill_no) continue;
+                const groupKey = `${sale.customer_code}-${sale.bill_no}`;
+                // Same lines the old per-bill filter found (customer + bill, before the cash/credit filter)
+                if (!byGroup.has(groupKey)) byGroup.set(groupKey, []);
+                byGroup.get(groupKey).push(sale);
                 if (isCashFilterActive) {
                     // When ticked: show only 'N' (Cash)
-                    if (sale.credit_transaction !== 'Y') return;
+                    if (sale.credit_transaction !== 'Y') continue;
                 } else {
                     // When unticked (Default): show only 'Y' (Credit)
-                    if (sale.credit_transaction !== 'N') return;
+                    if (sale.credit_transaction !== 'N') continue;
+                }
+                if (!groups[groupKey]) groups[groupKey] = {
+                    customerCode: sale.customer_code,
+                    billNo: sale.bill_no,
+                    displayText: sale.customer_code
+                };
+            }
+        } else {
+            for (const sale of allSales) {
+                const isUnprinted = sale.bill_printed === 'N' || !sale.bill_printed || sale.bill_printed === '';
+                if (!isUnprinted) continue;
+                const customerCode = sale.customer_code;
+                if (!byGroup.has(customerCode)) byGroup.set(customerCode, []);
+                byGroup.get(customerCode).push(sale);
+                if (sale.bill_printed !== 'N') continue;
+                const ts = sale.timestamp || sale.created_at || sale.date || sale.id;
+                if (!customerMap[customerCode] || new Date(ts) > new Date(customerMap[customerCode].latestTimestamp)) {
+                    customerMap[customerCode] = { customerCode, latestTimestamp: ts, originalItem: customerCode };
                 }
             }
-
-            const groupKey = `${sale.customer_code}-${sale.bill_no}`;
-            if (!groups[groupKey]) groups[groupKey] = {
-                customerCode: sale.customer_code,
-                billNo: sale.bill_no,
-                displayText: sale.customer_code
-            };
-        });
-        return groups;
-    };
-    const getUnprintedCustomers = () => {
-        const customerMap = {};
-        allSales.filter(s => s.bill_printed === 'N').forEach(sale => {
-            const customerCode = sale.customer_code;
-            const saleTimestamp = new Date(sale.timestamp || sale.created_at || sale.date || sale.id);
-            if (!customerMap[customerCode] || saleTimestamp > new Date(customerMap[customerCode].latestTimestamp)) {
-                customerMap[customerCode] = { customerCode, latestTimestamp: sale.timestamp || sale.created_at || sale.date || sale.id, originalItem: customerCode };
-            }
-        });
-        return customerMap;
-    };
-
-    const printedCustomerGroups = type === "printed" ? getPrintedCustomerGroups() : {};
-    const unprintedCustomerMap = type === "unprinted" ? getUnprintedCustomers() : {};
+        }
+        return { printedCustomerGroups: groups, unprintedCustomerMap: customerMap, salesByGroup: byGroup };
+    }, [allSales, type, isCashFilterActive]);
 
     const filteredPrintedGroups = useMemo(() => {
         if (type !== "printed") return [];
@@ -201,11 +209,16 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
         return customersArray.sort((a, b) => new Date(b.latestTimestamp) - new Date(a.latestTimestamp));
     }, [unprintedCustomerMap, searchQuery, type]);
 
-    const displayItems = type === "printed" ? filteredPrintedGroups : filteredUnprintedCustomers;
+    const allDisplayItems = type === "printed" ? filteredPrintedGroups : filteredUnprintedCustomers;
+    // Draw the newest bills only; by evening there are hundreds and drawing every button slows each
+    // click. "Show more" adds more, and the search box always searches all of them.
+    const [visibleCount, setVisibleCount] = useState(SIDEBAR_PAGE);
+    const displayItems = searchQuery ? allDisplayItems : allDisplayItems.slice(0, visibleCount);
+    const hiddenCount = allDisplayItems.length - displayItems.length;
     const isSelected = (item) => type === "printed" ? selectedPrintedCustomer === `${item.customerCode}-${item.billNo}` : selectedUnprintedCustomer === item.customerCode;
 
     return (
-        <div key={`${type}-${lastUpdate || ''}`} className="w-full shadow-xl rounded-xl overflow-y-auto border border-black" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh", overflowY: "auto" }}>
+        <div key={type} className="w-full shadow-xl rounded-xl overflow-y-auto border border-black" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh", overflowY: "auto" }}>
             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
                 <div className="flex items-center justify-center gap-2 mb-1">
                     <h2 className="font-bold text-white whitespace-nowrap" style={{ fontSize: '14px' }}>
@@ -235,18 +248,16 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                 {displayItems.length === 0 ? (<p className="text-gray-700 p-2 text-center text-xs">{tr("වාර්තා නොමැත.")}</p>) : (
                     <ul className="flex flex-col px-1">
                         {displayItems.map((item) => {
-                            let customerCode, displayText, totalAmount, billSales;
+                            let customerCode, displayText, billSales;
                             if (type === "printed") {
                                 customerCode = item.customerCode;
                                 // Show customer_code-bill_no in the printed section without total amount
                                 displayText = `${item.customerCode}-${item.billNo}`;
-                                billSales = allSales.filter(s => s.customer_code === item.customerCode && s.bill_no === item.billNo);
-                                totalAmount = billSales.reduce((sum, sale) => sum + (parseFloat(sale.total) || 0), 0);
+                                billSales = salesByGroup.get(`${item.customerCode}-${item.billNo}`) || [];
                             } else {
                                 customerCode = item.customerCode;
                                 displayText = item.customerCode;
-                                billSales = allSales.filter(s => s.customer_code === item.customerCode && (s.bill_printed === 'N' || !s.bill_printed || s.bill_printed === ''));
-                                totalAmount = billSales.reduce((sum, sale) => sum + (parseFloat(sale.total) || 0), 0);
+                                billSales = salesByGroup.get(item.customerCode) || [];
                             }
                             const isItemSelected = isSelected(item);
                             // Remove the total amount from button text
@@ -270,6 +281,15 @@ const CustomerList = React.memo(({ customers, type, searchQuery, onSearchChange,
                                 </li>
                             );
                         })}
+                        {hiddenCount > 0 && (
+                            <li className="flex">
+                                <button type="button" onClick={() => setVisibleCount(c => c + SIDEBAR_PAGE)}
+                                    className="py-1 mb-2 rounded-xl border bg-white hover:bg-gray-100 border-gray-300 font-semibold text-gray-700"
+                                    style={{ width: '280px' }}>
+                                    {tr("තවත් පෙන්වන්න")} ({hiddenCount})
+                                </button>
+                            </li>
+                        )}
                     </ul>
                 )}
             </div>
@@ -2712,7 +2732,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             <div className="three-column-layout" style={{ opacity: isLoading ? 0.7 : 1, display: 'grid', gridTemplateColumns: '200px 1fr 200px', gap: '16px', padding: '10px', marginTop: '-149px' }}>
                 <div className="left-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto' }}>
                     {hasData ? (
-                        <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={handlePrintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={toggleCashFilter} />
+                        <CustomerList customers={printedCustomers} type="printed" searchQuery={searchQueries.printed} onSearchChange={handlePrintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} isCashFilterActive={state.isCashFilterActive} toggleCashFilter={toggleCashFilter} />
                     ) : (
                         <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
                             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
@@ -3261,7 +3281,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                 <div className="right-sidebar" style={{ backgroundColor: '#1ec139ff', borderRadius: '0.75rem', maxHeight: '80.5vh', overflowY: 'auto', gridColumnStart: 3, gridColumnEnd: 4 }}>
                     {hasData ? (
-                        <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={handleUnprintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} lastUpdate={state.forceUpdate || state.windowFocused} />
+                        <CustomerList customers={unprintedCustomers} type="unprinted" searchQuery={searchQueries.unprinted} onSearchChange={handleUnprintedSearchChange} selectedPrintedCustomer={selectedPrintedCustomer} selectedUnprintedCustomer={selectedUnprintedCustomer} handleCustomerClick={stableHandleCustomerClick} formatDecimal={formatDecimal} allSales={allSales} />
                     ) : (
                         <div className="w-full shadow-xl rounded-xl overflow-y-auto border border-black p-4 text-center" style={{ backgroundColor: "#1ec139ff", maxHeight: "80.5vh" }}>
                             <div style={{ backgroundColor: "#006400" }} className="p-1 rounded-t-xl">
