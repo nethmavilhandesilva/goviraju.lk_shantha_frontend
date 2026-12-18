@@ -759,6 +759,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // Last printed bill's final total, persisted in localStorage so it survives reloads/navigation
     // Bill waiting in the app's own print window (F1): nothing is marked printed until Print
     const [printJob, setPrintJob] = useState(null);
+    // 📲 Free WhatsApp alert: after a PRINTED bill line is changed/deleted the server sends a wa.me link
+    const [waAlert, setWaAlert] = useState(null);
     // "All Sales Records": the list is just tall enough for its header and first 3 records
     const allSalesScrollRef = useRef(null);
     const [allSalesListHeight, setAllSalesListHeight] = useState(null);
@@ -1810,7 +1812,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const handleDeleteRecord = async (saleId) => {
         if (!saleId || saleId < 0 || !window.confirm("Are you sure you want to delete this sales record?")) return;
         try {
-            await api.delete(`${routes.sales}/${saleId}`);
+            const delRes = await api.delete(`${routes.sales}/${saleId}`);
+            if (delRes?.data?.whatsapp?.url) setWaAlert(delRes.data.whatsapp);
             commitAllSales(prev => prev.filter(s => s.id !== saleId));
             if (editingSaleId === saleId) handleClearForm();
         } catch (error) { updateState({ errors: { form: error.response?.data?.message || error.message } }); }
@@ -2039,6 +2042,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
                 // --- 5. DATA SYNC: merge against the LATEST list (allSalesRef), not this
                 // submit's snapshot, so several saves resolving out of order never erase each other.
+                if (response?.data?.whatsapp?.url) setWaAlert(response.data.whatsapp);
                 const updatedSales = response.data.sales || [response.data.sale || response.data.data || response.data];
                 const updatedIds = new Set(updatedSales.map(s => s.id));
                 commitAllSales(prev => prev
@@ -3253,6 +3257,19 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                     )}
                 </div>
             </div>
+            {waAlert && (
+                <div role="alertdialog" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 2000, width: 340, background: '#fff', color: '#111', borderRadius: 12, boxShadow: '0 8px 30px rgba(0,0,0,.35)', border: '2px solid #25D366', padding: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <b style={{ color: '#128C7E' }}>📲 මුද්‍රිත බිල්පතක් වෙනස් විය</b>
+                        <button type="button" onClick={() => setWaAlert(null)} aria-label="close" style={{ border: 'none', background: 'transparent', fontSize: 18, cursor: 'pointer' }}>✕</button>
+                    </div>
+                    <div style={{ fontSize: 12, whiteSpace: 'pre-wrap', maxHeight: 140, overflowY: 'auto', background: '#f6f6f6', borderRadius: 6, padding: 6, marginBottom: 8 }}>{waAlert.text}</div>
+                    <a href={waAlert.url} target="_blank" rel="noopener noreferrer" onClick={() => setTimeout(() => setWaAlert(null), 300)}
+                        style={{ display: 'block', textAlign: 'center', background: '#25D366', color: '#fff', fontWeight: 700, borderRadius: 8, padding: '8px 10px', textDecoration: 'none' }}>
+                        📲 WhatsApp යවන්න ({waAlert.phone})
+                    </a>
+                </div>
+            )}
             {renderBillPreviewModal()}
             {printJob && (
                 <PrintPreviewDialog
