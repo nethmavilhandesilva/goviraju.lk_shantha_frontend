@@ -12,6 +12,7 @@ import GrnSalesOverviewReport2 from '../GrnSalesOverview/GrnSalesOverviewReport2
 import SalesReportModal from '../SalesReport/SalesReportModal';
 import DayProcessModal from '../Modals/DayProcessModal';
 import TodaysKuliyaModal from '../Kuliya/TodaysKuliyaModal';
+import WhatsAppPanel from '../WhatsApp/WhatsAppPanel';
 import { SHOP_NAME } from '../../config/shop';
 import { APP_BASE } from '../../config/paths';
 import { tr, getLang, setLang, LANGUAGES } from '../../i18n';
@@ -36,6 +37,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
 
     // === Modal States ===
     const [isItemReportModalOpen, setIsItemReportModalOpen] = useState(false);
+    const [isWhatsAppOpen, setIsWhatsAppOpen] = useState(false);
     const [isWeightReportModalOpen, setIsWeightReportModalOpen] = useState(false);
     const [isGrnSaleReportModalOpen, setIsGrnSaleReportModalOpen] = useState(false);
     const [isSalesAdjustmentReportModalOpen, setIsSalesAdjustmentReportModalOpen] = useState(false);
@@ -211,6 +213,12 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
                                         </li>
                                         <li><hr className="dropdown-divider" /></li>
                                         <li>
+                                            <button type="button" className="dropdown-item" style={{ color: '#25D366' }} onClick={() => setIsWhatsAppOpen(true)}>
+                                                <i className="material-icons align-middle me-1">chat</i> {tr("WhatsApp පණිවිඩ")}
+                                            </button>
+                                        </li>
+                                        <li><hr className="dropdown-divider" /></li>
+                                        <li>
                                             <button type="button" className="dropdown-item text-success" onClick={openTodaysKuliyaModal}>
                                                 <i className="material-icons align-middle me-1 text-success">account_balance_wallet</i> {tr("අද කුලිය (Today's Kuliya)")}
                                             </button>
@@ -370,6 +378,7 @@ const Layout = ({ children, billSize, handleBillSizeChange, printMode, setPrintM
             <GrnReportModal isOpen={isGrnReportModalOpen} onClose={closeGrnReportModal} />
             <DayProcessModal isOpen={isDayProcessModalOpen} onClose={closeDayProcessModal} />
             <TodaysKuliyaModal isOpen={isTodaysKuliyaModalOpen} onClose={closeTodaysKuliyaModal} />
+            {isWhatsAppOpen && <WhatsAppPanel onClose={() => setIsWhatsAppOpen(false)} />}
         </div>
     );
 };
