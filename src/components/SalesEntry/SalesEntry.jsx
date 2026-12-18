@@ -19,6 +19,13 @@ const EMPTY_LIST = [];
 const SALES_POLL_MS = 15000;
 // Bill buttons drawn per sidebar before "show more"
 const SIDEBAR_PAGE = 150;
+// New bill lines are queued here and saved together in ONE request (each request to the server
+// costs ~0.3 s and the server takes them one at a time, so one request per line made F1/F5 wait
+// for every line). The queue is kept in localStorage so a reload or crash never loses a line.
+const SAVE_QUEUE_KEY = 'sales-save-queue-v1';
+const SAVE_BATCH_DELAY_MS = 1000; // send this long after the last Enter
+const SAVE_BATCH_MAX = 10;        // ...or as soon as this many lines are waiting
+const newClientKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 const routes = {
     nextBillNo: "/sales/next-bill-no",
@@ -30,6 +37,7 @@ const routes = {
     markAllProcessed: "/sales/mark-all-processed",
     givenAmount: "/sales",
     sales: "/sales",
+    bulkStore: "/sales/bulk-store",
     customers: "/customers",
     items: "/items",
     suppliers: "/suppliers",
@@ -809,6 +817,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     // before snapshotting what to print — otherwise a record entered a split second
     // before F1 could still be mid-request and get left out of the bill.
     const pendingSaveRequestsRef = useRef([]);
+    const saveQueueRef = useRef([]);          // [{ key, tempId, payload, row }]
+    const flushTimerRef = useRef(null);
+    const flushInFlightRef = useRef(null);
 
     const [state, setState] = useState({
         allSales: cachedOpenSales || [], selectedPrintedCustomer: null, selectedUnprintedCustomer: null, editingSaleId: null,
@@ -1325,7 +1336,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     printJobOpenRef.current = !!printJob;
     useEffect(() => {
         const interval = setInterval(() => {
-            if (document.hidden || pendingSaveRequestsRef.current.length > 0 || printJobOpenRef.current) return;
+            if (document.hidden || pendingSaveRequestsRef.current.length > 0 || saveQueueRef.current.length > 0 || flushInFlightRef.current || printJobOpenRef.current) return;
             fetchSalesOnly();
         }, SALES_POLL_MS);
         return () => clearInterval(interval);
@@ -1729,8 +1740,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     };
 
     const handleEditClick = (sale) => {
-        // A row still being saved has no real id yet — it becomes editable once the save lands
-        if (sale?._pending) return;
+        // A row still being saved has no real id yet: send the queue now; it becomes editable once saved
+        if (sale?._pending) { flushSaveQueue(); return; }
         // If same record clicked again → clear fields EXCEPT customer/contact fields
         if (state.editingSaleId === sale.id) {
             setFormData((prev) => ({
@@ -1857,10 +1868,98 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     };
 
     // Waits for any record saves still in flight, so the latest list includes them
+    // --- Batched saving of new lines (see SAVE_QUEUE_KEY) ---
+    const persistSaveQueue = () => {
+        try {
+            if (saveQueueRef.current.length) localStorage.setItem(SAVE_QUEUE_KEY, JSON.stringify(saveQueueRef.current));
+            else localStorage.removeItem(SAVE_QUEUE_KEY);
+        } catch { /* storage full or blocked: the queue still lives in memory */ }
+    };
+
+    // Sends every queued line in one request and swaps the pending rows for the saved records.
+    // Only one batch is in flight at a time; lines queued meanwhile go in the next batch.
+    // Network/server failure: the lines stay queued (and on screen as pending) and are retried.
+    const flushSaveQueue = () => {
+        if (flushTimerRef.current) { clearTimeout(flushTimerRef.current); flushTimerRef.current = null; }
+        if (flushInFlightRef.current) {
+            return flushInFlightRef.current.then(() => (saveQueueRef.current.length ? flushSaveQueue() : undefined));
+        }
+        const batch = saveQueueRef.current.slice();
+        if (!batch.length) return Promise.resolve();
+        const run = (async () => {
+            try {
+                const res = await api.post(routes.bulkStore, { lines: batch.map(b => ({ ...b.payload, client_key: b.key })) });
+                const results = Array.isArray(res.data?.results) ? res.data.results : [];
+                const finished = new Set();
+                const saved = new Map();
+                let firstError = null;
+                results.forEach(r => {
+                    finished.add(r.client_key);
+                    if (r.ok && r.sale) saved.set(r.sale.id, r.sale);
+                    else if (!firstError) firstError = r.error || 'Save failed';
+                });
+                const finishedTempIds = new Set(batch.filter(b => finished.has(b.key)).map(b => b.tempId));
+                saveQueueRef.current = saveQueueRef.current.filter(b => !finished.has(b.key));
+                persistSaveQueue();
+                commitAllSales(prev => prev
+                    .filter(s => !finishedTempIds.has(s.id) && !saved.has(s.id))
+                    .concat([...saved.values()]));
+                updateState(firstError ? { errors: { form: firstError } } : { errors: {} });
+            } catch (error) {
+                // Not saved (connection or server problem): keep the lines and try again shortly
+                updateState({ errors: { form: `${tr("සුරැකීම ප්‍රමාද විය, නැවත උත්සාහ කරයි...")} (${error.response?.data?.message || error.message || 'network'})` } });
+                if (!flushTimerRef.current) flushTimerRef.current = setTimeout(() => flushSaveQueue(), 3000);
+            } finally {
+                flushInFlightRef.current = null;
+            }
+        })();
+        flushInFlightRef.current = run;
+        return run;
+    };
+
+    const scheduleSaveFlush = () => {
+        if (saveQueueRef.current.length >= SAVE_BATCH_MAX) { flushSaveQueue(); return; }
+        if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = setTimeout(() => flushSaveQueue(), SAVE_BATCH_DELAY_MS);
+    };
+
+    // Lines left in the queue by a reload or crash: show them again and send them
+    // (each line's key makes a resend safe even if the first send had reached the server).
+    useEffect(() => {
+        let restored = [];
+        try { restored = JSON.parse(localStorage.getItem(SAVE_QUEUE_KEY) || '[]'); } catch { restored = []; }
+        if (!Array.isArray(restored) || !restored.length) return;
+        saveQueueRef.current = restored;
+        commitAllSales(prev => [...prev.filter(s => !restored.some(b => b.tempId === s.id)), ...restored.map(b => b.row)]);
+        flushSaveQueue();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Closing/reloading the page: hand any waiting lines to the browser to send anyway
+    useEffect(() => {
+        const onPageHide = () => {
+            if (!saveQueueRef.current.length) return;
+            try {
+                fetch(`${api.defaults.baseURL}${routes.bulkStore}`, {
+                    method: 'POST', keepalive: true,
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+                    body: JSON.stringify({ lines: saveQueueRef.current.map(b => ({ ...b.payload, client_key: b.key })) }),
+                });
+            } catch { /* the queue is still in localStorage and is sent on the next load */ }
+        };
+        window.addEventListener('pagehide', onPageHide);
+        return () => window.removeEventListener('pagehide', onPageHide);
+    }, []);
+
+    // Sends queued lines and waits for every save still in flight, so the latest list includes
+    // them. Returns false if some lines could not be saved (F1/F5 must not go ahead without them).
     const waitForPendingSaves = async () => {
+        await flushSaveQueue();
         const pending = pendingSaveRequestsRef.current.slice();
         if (pending.length > 0) await Promise.allSettled(pending);
+        return saveQueueRef.current.length === 0;
     };
+    const unsavedLinesMessage = () => tr("සමහර වාර්තා තවම සුරැකී නැත. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.");
 
     // The records on the current bill (same selection the table shows), taken from the latest
     // list rather than this render's snapshot. Rows still being saved are left out.
@@ -1892,7 +1991,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const customerCode = (formData.customer_code || autoCustomerCode).trim().toUpperCase();
         if (!customerCode) return null;
 
-        await waitForPendingSaves();
+        if (!(await waitForPendingSaves())) { updateState({ errors: { form: unsavedLinesMessage() } }); return null; }
         const salesToUpdate = getCurrentBillSales();
         if (salesToUpdate.length === 0) return null;
 
@@ -2052,7 +2151,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         if (isEditing) {
             commitAllSales(prev => prev.map(s => s.id === editingSaleId ? { ...s, ...optimisticFields } : s));
         } else {
-            commitAllSales(prev => [...prev, {
+            const newRow = {
                 id: tempId,
                 ...optimisticFields,
                 CustomerPackCost: parseFloat(selectedItem?.pack_cost) || 0,
@@ -2060,7 +2159,11 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                 given_amount: payload.given_amount,
                 ...(billPrintedStatus && { bill_printed: billPrintedStatus }),
                 ...(billNoToUse && { bill_no: billNoToUse }),
-            }]);
+            };
+            commitAllSales(prev => [...prev, newRow]);
+            // Queued: saved together with the other lines in one request (see flushSaveQueue)
+            saveQueueRef.current = [...saveQueueRef.current, { key: newClientKey(), tempId, payload, row: newRow }];
+            persistSaveQueue();
         }
 
         setFormData({ ...initialFormData, customer_code: customerCode, customer_name: currentCustomerName, telephone_no: currentTelephone, supplier_code: currentSupplierCode });
@@ -2070,7 +2173,12 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             refs.supplier_code.current.select();
         }
 
-        // --- 4. API EXECUTION ---
+        if (!isEditing) {
+            scheduleSaveFlush();
+            return;
+        }
+
+        // --- 4. API EXECUTION (edits are saved straight away) ---
         // The tracked promise covers the request AND merging its result into the list, so
         // F1/F5/given-amount can wait on it and then read a list that already includes it.
         const savePromise = (async () => {
@@ -2322,7 +2430,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         holdInFlightRef.current = true;
         try {
             // Records entered a moment ago must be saved first, or they'd be left behind
-            await waitForPendingSaves();
+            if (!(await waitForPendingSaves())) { updateState({ errors: { form: unsavedLinesMessage() } }); return; }
 
             const salesToProcess = allSalesRef.current.filter(s =>
                 !s._pending && s.id && (s.bill_printed === 'N' || !s.bill_printed || s.bill_printed === ''));
@@ -2457,7 +2565,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         // before deciding what belongs on this bill — otherwise it can get left out.
         // Each save merges its server result into allSalesRef before its promise settles, so
         // after this the local list is exactly what the server saved: no full refetch needed.
-        await waitForPendingSaves();
+        if (!(await waitForPendingSaves())) { updateState({ errors: { form: unsavedLinesMessage() } }); return; }
 
         let salesData = getCurrentBillSales();
 

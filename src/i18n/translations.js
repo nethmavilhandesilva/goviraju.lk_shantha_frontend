@@ -285,6 +285,8 @@ const EN = {
     "දත්ත කිසිවක් හමු නොවීය.": "No data found.",
     "වාර්තා නොමැත.": "No records.",
     "තවත් පෙන්වන්න": "Show more",
+    "සුරැකීම ප්‍රමාද විය, නැවත උත්සාහ කරයි...": "Saving delayed, retrying...",
+    "සමහර වාර්තා තවම සුරැකී නැත. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.": "Some lines are not saved yet. Check the connection and try again.",
     "🚫 වාර්තා නැත": "🚫 No records",
     "අයිතම නොමැත": "No items",
     "භාණ්ඩ නොමැත": "No items",
