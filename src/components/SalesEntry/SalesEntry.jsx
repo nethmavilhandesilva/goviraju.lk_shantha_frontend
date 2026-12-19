@@ -766,8 +766,8 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
 const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
 
-// Tick "1 kg less + Rs. 100" on the billing screen: every NEW line weighs 1 kg less and its pack
-// cost is Rs. 100 more. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
+// Tick on the billing screen: every NEW line weighs 1 kg less and its pack cost is Rs. 100
+// instead of the item's own pack cost. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
 const TICK_KG = 1;
 const TICK_PACK_COST = 100;
 const round3 = (n) => Math.round(n * 1000) / 1000;
@@ -2166,7 +2166,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             packs: packsNum,
             total: netWeight * payload.price_per_kg,
             Kuliya: payload.kuliya || 0,
-            CustomerPackCost: (parseFloat(selectedItem?.pack_cost) || 0) + extraPackCost,
+            CustomerPackCost: extraPackCost || parseFloat(selectedItem?.pack_cost) || 0,
             extra_pack_cost: extraPackCost,
             _pending: true,
         };
@@ -2964,7 +2964,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                                 onChange={(e) => handleTickChange(e.target.checked)}
                                                                 style={{ width: '18px', height: '18px', cursor: 'pointer' }}
                                                             />
-                                                            -1kg / +Rs.100
+                                                            -1kg / Rs.100
                                                         </label>
                                                     </div>
                                                 </div>
