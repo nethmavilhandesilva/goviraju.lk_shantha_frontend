@@ -425,7 +425,7 @@ const EN = {
     "නව භාණ්ඩය එක් කරන්න (Add New Item)": "Add New Item",
     "මල්ලක අගය": "Pack Value",
     "මල්ලක කුලිය": "Pack Kuliya",
-    "1kg අඩු කරන්න": "Deduct 1kg",
+    "බර 1kg ට වඩා වැඩි විය යුතුය": "The weight must be more than 1kg",
     "සත්‍ය බර (": "Actual Weight (",
     "අයිතමය සංස්කරණය කරන්න (Edit Item)": "Edit Item",
     "පෙට්ටියක/කූඩයක/කෙසෙල් නැට් බර අඩු කිරීම": "Box/basket/banana net weight deduction",

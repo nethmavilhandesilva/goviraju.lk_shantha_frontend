@@ -766,13 +766,11 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
 const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
 
-// Net weight of a NEW line: the bags are taken off, and 1 kg more when the item is ticked in the
-// item list (never below 0). Must match Item::netWeight() in the backend. A saved record already
-// holds its net weight, so editing one does not take the 1 kg off again.
-const netWeightOf = (item, weight, packs, isEditing) => {
-    const net = weight - (parseFloat(item?.bag_real_price) || 0) * packs;
-    return item?.deduct_one_kg && !isEditing && net > 0 ? Math.max(Math.round((net - 1) * 1000) / 1000, 0) : net;
-};
+// Tick "1 kg less + Rs. 100" on the billing screen: every NEW line weighs 1 kg less and its pack
+// cost is Rs. 100 more. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
+const TICK_KG = 1;
+const TICK_PACK_COST = 100;
+const round3 = (n) => Math.round(n * 1000) / 1000;
 const initialFormData = { customer_code: "", customer_name: "", supplier_code: "", code: "", item_code: "", item_name: "", weight: "", price_per_kg: "", pack_due: "", total: "", packs: "", given_amount: "", pack_cost: "", telephone_no: "", kuliya: "", };
 const fieldOrder = ["telephone_no", "customer_code_input", "customer_code_select", "supplier_code", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "customer_code_input", customer_code_input: "supplier_code", customer_code_select: "supplier_code", given_amount: "supplier_code", supplier_code: "item_code_select", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
@@ -982,6 +980,18 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         // Convert map back to array
         return Array.from(combinedMap.values());
     };
+    // The tick applies to the next new lines until it is unticked. While a saved line is edited the
+    // box shows and changes that line only (its weight is already the reduced one).
+    const isEditingLine = state.editingSaleId !== null;
+    const isTicked = isEditingLine ? Number(formData.extra_pack_cost) > 0 : !!state.lessOneKg;
+    const newLineTickKg = !isEditingLine && state.lessOneKg ? TICK_KG : 0;
+    const handleTickChange = (checked) => {
+        if (!isEditingLine) { updateState({ lessOneKg: checked, errors: {} }); return; }
+        const weight = round3((parseFloat(formData.weight) || 0) + (checked ? -TICK_KG : TICK_KG));
+        if (weight <= 0) { updateState({ errors: { form: tr("බර 1kg ට වඩා වැඩි විය යුතුය") } }); return; }
+        setFormData(prev => ({ ...prev, weight: String(weight), extra_pack_cost: checked ? TICK_PACK_COST : 0 }));
+        updateState({ isKuliyaManuallyChanged: false, errors: {} });
+    };
     // Auto-fill Kuliya when the item, weight or packs change (unless the cashier typed their own
     // amount). Computed here with no server round-trip; the value in the field is what gets saved.
     useEffect(() => {
@@ -993,24 +1003,25 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             parseFloat(formData.weight) || 0,
             parseInt(formData.packs) || 0,
             items,
-            state.editingSaleId !== null
+            newLineTickKg
         );
         setFormData(prev => (prev.kuliya === autoKuliya ? prev : { ...prev, kuliya: autoKuliya }));
-    }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged, state.editingSaleId]);
+    }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged, newLineTickKg]);
 
     // Kuliya rule:
     //   item has a kuliya per bag (pack_due, "මල්ලක කුලිය") -> pack_due × packs
     //       (before packs are entered, one bag's kuliya is shown)
     //   item has none -> by net weight: under 50 kg = the weight, 50 kg or more = 50
     // Must match calculateKuliya() in the backend's SalesEntryController.php.
-    const calculateKuliyaLocally = (itemCode, weight, packs, items, isEditing) => {
+    const calculateKuliyaLocally = (itemCode, weight, packs, items, tickKg = 0) => {
         const selectedItem = items.find(i => String(i.no) === String(itemCode));
         const perBag = parseFloat(selectedItem?.pack_due) || 0;
         if (perBag > 0) {
             return Math.round(perBag * (packs > 0 ? packs : 1) * 100) / 100;
         }
         if (!weight) return "";
-        const netWeight = netWeightOf(selectedItem, weight, packs, isEditing);
+        const bagWeightPerUnit = parseFloat(selectedItem?.bag_real_price) || 0;
+        const netWeight = round3(weight - bagWeightPerUnit * packs - tickKg);
         if (netWeight <= 0) return 0;
         if (netWeight >= 50) return 50;
         return Math.round(netWeight * 100) / 100;
@@ -1697,7 +1708,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
             // Show the item's kuliya straight away (the auto-fill effect keeps it in step
             // with packs/weight afterwards)
-            const instantKuliya = calculateKuliyaLocally(item.no, parsedWeight, parsedPacks, items, state.editingSaleId !== null);
+            const instantKuliya = calculateKuliyaLocally(item.no, parsedWeight, parsedPacks, items, newLineTickKg);
             setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
 
             refs.weight.current?.focus();
@@ -2086,6 +2097,17 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             updateState({ errors: { form: tr("මුද්‍රණය කළ බිලට නව වාර්තා එක් කළ නොහැක") } });
             return;
         }
+        const selectedItem = items.find(i => String(i.no) === String(formData.item_code));
+        const grossWeight = parseFloat(formData.weight) || 0;
+        const packsNum = parseInt(formData.packs) || 0;
+        const netWeight = round3(grossWeight - (parseFloat(selectedItem?.bag_real_price) || 0) * packsNum - newLineTickKg);
+        if (newLineTickKg && netWeight <= 0) {
+            updateState({ errors: { form: tr("බර 1kg ට වඩා වැඩි විය යුතුය") } });
+            refs.weight.current?.focus();
+            refs.weight.current?.select();
+            return;
+        }
+        const extraPackCost = isTicked ? TICK_PACK_COST : 0;
         const customerCode = (formData.customer_code || autoCustomerCode).toUpperCase();
         const currentSupplierCode = formData.supplier_code;
         const currentCustomerName = formData.customer_name;
@@ -2123,7 +2145,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             kuliya: (formData.kuliya !== '' && formData.kuliya !== null && formData.kuliya !== undefined && !isNaN(parseFloat(formData.kuliya))) ? parseFloat(formData.kuliya) : null,
             ...(billPrintedStatus && { bill_printed: billPrintedStatus }),
             ...(billNoToUse && { bill_no: billNoToUse }),
-            update_related_price: shouldUpdateRelatedPrice
+            update_related_price: shouldUpdateRelatedPrice,
+            less_one_kg: isTicked
         };
 
         const url = isEditing ? `${routes.sales}/${editingSaleId}` : routes.sales;
@@ -2134,10 +2157,6 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         // jump the cursor to supplier_code. The pending row is swapped for the saved record when
         // the server answers, or removed again if the save fails. Pending rows can't be edited,
         // deleted, selected or printed until they are saved. ---
-        const selectedItem = items.find(i => String(i.no) === String(formData.item_code));
-        const grossWeight = parseFloat(formData.weight) || 0;
-        const packsNum = parseInt(formData.packs) || 0;
-        const netWeight = netWeightOf(selectedItem, grossWeight, packsNum, isEditing);
         const optimisticFields = {
             supplier_code: payload.supplier_code,
             customer_code: payload.customer_code,
@@ -2150,6 +2169,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             packs: packsNum,
             total: netWeight * payload.price_per_kg,
             Kuliya: payload.kuliya || 0,
+            CustomerPackCost: (parseFloat(selectedItem?.pack_cost) || 0) + extraPackCost,
+            extra_pack_cost: extraPackCost,
             _pending: true,
         };
 
@@ -2161,7 +2182,6 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             const newRow = {
                 id: tempId,
                 ...optimisticFields,
-                CustomerPackCost: parseFloat(selectedItem?.pack_cost) || 0,
                 CustomerPackLabour: parseFloat(selectedItem?.pack_due) || 0,
                 given_amount: payload.given_amount,
                 ...(billPrintedStatus && { bill_printed: billPrintedStatus }),
@@ -2934,6 +2954,23 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                             Save
                                                         </button>
                                                     )}
+                                                    {/* No width of its own, so the fields below stay where they are.
+                                                        onMouseDown: clicking the tick keeps the cursor in the field being typed */}
+                                                    <div style={{ width: 0, marginLeft: '-8px', display: 'flex' }}>
+                                                        <label
+                                                            onMouseDown={(e) => e.preventDefault()}
+                                                            style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative', zIndex: 21, flexShrink: 0, marginLeft: '18px', padding: '5px 12px', borderRadius: '6px', border: '1px solid #facc15', backgroundColor: isTicked ? '#facc15' : 'transparent', color: isTicked ? '#111' : 'white', fontSize: '0.9rem', fontWeight: 'bold', cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                id="lessOneKgCheckbox"
+                                                                checked={isTicked}
+                                                                onChange={(e) => handleTickChange(e.target.checked)}
+                                                                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                                                            />
+                                                            -1kg / +Rs.100
+                                                        </label>
+                                                    </div>
                                                 </div>
                                             </div>
                                             <div className="flex-1 min-w-0" style={{ marginTop: '-40px' }}>

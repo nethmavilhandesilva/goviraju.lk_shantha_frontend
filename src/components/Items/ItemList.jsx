@@ -18,13 +18,7 @@ const ItemList = () => {
 
     // Sorted copy (the cached list itself must not be reordered)
     const sortItems = (list) => [...list].sort((a, b) => String(a.no).localeCompare(String(b.no)));
-    useMasterSync('items', (list) => {
-        // While searching, refresh only the rows on screen so the search result stays
-        setItems((shown) => searchTerm.trim()
-            ? shown.map((row) => list.find((i) => i.id === row.id) ?? row)
-            : sortItems(list));
-        setLoading(false);
-    });
+    useMasterSync('items', (list) => { setItems(sortItems(list)); setLoading(false); });
 
     // 🔹 LOAD + SORT ITEMS A → Z BY item.no
     const loadItems = async () => {
@@ -64,20 +58,6 @@ const ItemList = () => {
             setItems(sortedItems);
         } catch (error) {
             console.error('Error searching items:', error);
-        }
-    };
-
-    // Tick: 1 kg is taken off the weight of every new sales line of this item
-    const handleDeductToggle = async (item, checked) => {
-        const setTick = (value) => setItems((list) => list.map((i) => (i.id === item.id ? { ...i, deduct_one_kg: value } : i)));
-        setTick(checked);
-        setMessage('');
-        try {
-            await api.put(`/items/${item.id}/deduct-one-kg`, { deduct_one_kg: checked });
-        } catch (error) {
-            console.error('Error saving the 1 kg tick:', error);
-            setTick(!checked);
-            setMessage('Error saving the 1 kg tick');
         }
     };
 
@@ -197,7 +177,6 @@ const ItemList = () => {
                         <table className="table table-bordered table-striped table-hover align-middle bg-white">
                             <thead>
                                 <tr style={{ backgroundColor: '#e6f0ff', color: '#003366', textAlign: 'center' }}>
-                                    <th style={{ color: '#fff' }}>{tr("1kg අඩු කරන්න")}</th>
                                     <th>{tr("අංකය")}</th>
                                     <th>{tr("වර්ගය")}</th>
                                     <th>{tr("මල්ලක අගය")}</th>
@@ -208,20 +187,11 @@ const ItemList = () => {
                             <tbody>
                                 {items.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" className="text-center text-muted">{tr("භාණ්ඩ නොමැත")}</td>
+                                        <td colSpan="5" className="text-center text-muted">{tr("භාණ්ඩ නොමැත")}</td>
                                     </tr>
                                 ) : (
                                     items.map((item) => (
                                         <tr key={item.id} style={{ textAlign: 'center' }}>
-                                            <td>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={!!item.deduct_one_kg}
-                                                    onChange={(e) => handleDeductToggle(item, e.target.checked)}
-                                                    aria-label={`${tr("1kg අඩු කරන්න")} - ${item.no}`}
-                                                    style={{ width: '22px', height: '22px', cursor: 'pointer' }}
-                                                />
-                                            </td>
                                             <td className="fw-bold">{item.no}</td>
                                             <td>{item.type}</td>
                                             <td>Rs. {Number(item.pack_cost).toFixed(2)}</td>
