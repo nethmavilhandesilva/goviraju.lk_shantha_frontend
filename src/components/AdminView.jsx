@@ -1,6 +1,7 @@
 // src/components/AdminView.jsx
 import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react';
 import { ThermalBillHTML, A4BillHTML, SupplierThermalBillHTML } from './BillTemplates';
+import { printHtml } from '../utils/printHtml';
 import { SHOP_NAME, SHOP_PHONE } from '../config/shop';
 import { tr } from '../i18n';
 
@@ -116,24 +117,7 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
             billSize: billSize 
         });
 
-        // Open print window
-        const printWindow = window.open("", "_blank", "width=800,height=600");
-        if (!printWindow) {
-            alert("Please allow pop-ups for printing");
-            return;
-        }
-
-        printWindow.document.write(receiptHtml);
-        printWindow.document.close();
-
-        printWindow.onload = () => {
-            setTimeout(() => {
-                printWindow.print();
-                setTimeout(() => {
-                    printWindow.close();
-                }, 500);
-            }, 100);
-        };
+        printHtml(receiptHtml);
 
         onClose();
     };
@@ -178,23 +162,7 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
                 summary: Object.entries(consolidatedSummary).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks })),
             })}</body></html>`;
 
-            const printWindow = window.open("", "_blank", "width=800,height=600");
-            if (!printWindow) {
-                alert("Please allow pop-ups for printing");
-                return;
-            }
-
-            printWindow.document.write(html);
-            printWindow.document.close();
-
-            printWindow.onload = () => {
-                setTimeout(() => {
-                    printWindow.print();
-                    setTimeout(() => {
-                        printWindow.close();
-                    }, 500);
-                }, 100);
-            };
+            printHtml(html);
         };
 
         return (

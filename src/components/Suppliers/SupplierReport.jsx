@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { SupplierThermalBillHTML, itemSummaryHtml } from '../BillTemplates';
+import { SupplierThermalBillHTML, A4BillDocument, a4Amount, itemSummaryHtml } from '../BillTemplates';
 import api from "../../api";
 import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../../config/shop';
@@ -1158,8 +1158,8 @@ const SupplierReport = () => {
         };
     }, [supplierDetails]);
 
-    // 🚀 FIXED: Customizable width bill with center alignment and ultra-clear high-visibility styling
-    const getA4Content = useCallback((currentBillNo, billWidth = "101mm", topMargin = "13mm") => {
+    // A4 bill: amounts are worked out here, the layout is shared with the customer bill (A4BillDocument)
+    const getA4Content = useCallback((currentBillNo) => {
         const date = new Date().toLocaleDateString('si-LK');
         const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
         const paidAmountValue = parseFloat(payingAmount) || 0;
@@ -1186,380 +1186,36 @@ const SupplierReport = () => {
             });
         };
 
-        // ALL SIZES MULTIPLIED BY 0.65 (65% of original)
-        const getStyles = (width) => {
-            const widthNum = parseInt(width);
-
-            let headerFontSize, shopFontSize, normalFontSize, smallFontSize, tinyFontSize;
-            let tableHeaderFontSize, totalRowFontSize, netTotalFontSize;
-
-            if (widthNum <= 58) {
-                headerFontSize = '2.9mm';    // 4.5mm × 0.65
-                shopFontSize = '2.3mm';      // 3.5mm × 0.65
-                normalFontSize = '2.3mm';    // 3.5mm × 0.65
-                smallFontSize = '2.1mm';     // 3.2mm × 0.65
-                tinyFontSize = '2mm';        // 3mm × 0.65
-                tableHeaderFontSize = '2.1mm'; // 3.2mm × 0.65
-                totalRowFontSize = '2.5mm';    // 3.8mm × 0.65
-                netTotalFontSize = '2.9mm';    // 4.5mm × 0.65
-            } else if (widthNum <= 80) {
-                headerFontSize = '3.6mm';    // 5.5mm × 0.65
-                shopFontSize = '2.6mm';      // 4mm × 0.65
-                normalFontSize = '2.6mm';    // 4mm × 0.65
-                smallFontSize = '2.4mm';     // 3.7mm × 0.65
-                tinyFontSize = '2.3mm';      // 3.5mm × 0.65
-                tableHeaderFontSize = '2.4mm'; // 3.7mm × 0.65
-                totalRowFontSize = '2.7mm';    // 4.2mm × 0.65
-                netTotalFontSize = '3.3mm';    // 5mm × 0.65
-            } else {
-                headerFontSize = '4.6mm';    // 7mm × 0.65
-                shopFontSize = '2.9mm';      // 4.5mm × 0.65
-                normalFontSize = '2.7mm';    // 4.2mm × 0.65
-                smallFontSize = '2.6mm';     // 4mm × 0.65
-                tinyFontSize = '2.4mm';      // 3.7mm × 0.65
-                tableHeaderFontSize = '2.6mm'; // 4mm × 0.65
-                totalRowFontSize = '2.9mm';    // 4.5mm × 0.65
-                netTotalFontSize = '3.6mm';    // 5.5mm × 0.65
-            }
-
-            return {
-                containerWidth: width,
-                headerFontSize,
-                shopFontSize,
-                normalFontSize,
-                smallFontSize,
-                tinyFontSize,
-                tableHeaderFontSize,
-                totalRowFontSize,
-                netTotalFontSize,
-                padding: widthNum <= 58 ? '2mm' : '2.6mm',      // 3mm/4mm × 0.65
-                cellPadding: widthNum <= 58 ? '1mm' : '1.3mm'  // 1.5mm/2mm × 0.65
-            };
-        };
-
-        const styles = getStyles(billWidth);
-
-        // Split supplier details into pages with 9 items per page
-        const ITEMS_PER_PAGE = 9;
-
-        const splitItemsIntoPages = (items, itemsPerPage = 9) => {
-            const pages = [];
-            for (let i = 0; i < items.length; i += itemsPerPage) {
-                pages.push(items.slice(i, i + itemsPerPage));
-            }
-            return pages;
-        };
-
+        const rs = (text) => `${tr("රු.")} ${text}`;
         const billLines = isBulkPrintEnabled ? combineSupplierBillLines(supplierDetails) : supplierDetails;
-        const itemPages = splitItemsIntoPages(billLines, ITEMS_PER_PAGE);
 
-        // Calculate grand totals once for all pages
-        const grandTotalPacks = supplierDetails.reduce((sum, record) => sum + (parseInt(record.packs) || 0), 0);
-        const grandTotalSales = totalsupplierSales;
-        const grandTotalPackCost = totalCustomerPackCost;
-        const grandAdvanceAmount = advanceAmount;
-        const grandPaidAmount = paidAmountValue;
-        const grandNetPayable = netPayable;
-
-        // Generate HTML for each page
-        const generatePage = (pageItems, pageNumber, isLastPage) => {
-            // Calculate page-specific totals
-            let pageTotalSales = 0;
-            let pageTotalPacks = 0;
-
-            pageItems.forEach(record => {
-                pageTotalSales += parseFloat(record.SupplierTotal) || 0;
-                pageTotalPacks += parseInt(record.packs) || 0;
-            });
-
-            return `
-        <div class="bill-border" style="page-break-after: ${isLastPage ? 'avoid' : 'always'};">
-            ${pageNumber === 1 ? `
-            <div class="header">
-                <div class="shop-name">${SHOP_NAME}</div>
-                <div class="shop-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
-                <div class="shop-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
-            </div>
-            
-            <div class="info-row" style="display: flex; flex-wrap: nowrap; gap: 3.3mm; white-space: nowrap;">
-                <div>${tr("ගොවියා:")} ${(selectedSupplier || '').toUpperCase()}</div>
-                <div>${tr("අං:")} ${currentBillNo || ''}</div>
-                <div>${tr("දිනය:")} ${date}</div>
-                <div>${time}</div>
-            </div>
-            ` : `
-            <div class="header-continued">
-                <div class="continued-label">${tr("(පිටුව")} ${pageNumber} / ${itemPages.length} ${tr("- කරුණාකර දිගටම කියවන්න)")}</div>
-            </div>
-            `}
-
-            ${itemPages.length > 1 ? `
-            <div style="margin-bottom: 1.3mm; font-size: ${styles.tinyFontSize}; text-align: center; font-weight: bold;">
-                ${tr("පිටුව")} ${pageNumber} / ${itemPages.length}
-            </div>
-            ` : ''}
-
-            <table>
-                <colgroup>
-                    <col style="width: 30%">
-                    <col style="width: 10%">
-                    <col style="width: 15%">
-                    <col style="width: 15%">
-                    <col style="width: 15%">
-                    <col style="width: 15%">
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th style="text-align: left; font-size: ${styles.tableHeaderFontSize};">${tr("වර්ගය")}</th>
-                        <th style="font-size: ${styles.tableHeaderFontSize};">${tr("මලු")}</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("බර")}</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("මිල")}</th>
-                        <th style="text-align: center; font-size: ${styles.tableHeaderFontSize};">${tr("ගනු")}</th>
-                        <th style="text-align: right; font-size: ${styles.tableHeaderFontSize};">${tr("එකතුව")}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${pageItems.map(record => `
-                        <tr style="page-break-inside: avoid;">
-                            <td style="text-align: left; padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${record.item_name || ''}</td>
-                            <td style="text-align: center; padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${record.packs || 0}</td>
-                            <td class="text-right" style="padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${formatNumber(record.weight)}</td>
-                            <td class="text-right" style="padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${formatNumber(record.SupplierPricePerKg)}</td>
-                            <td style="text-align: center; padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${(record.customer_code || '').toUpperCase()}</td>
-                            <td class="text-right" style="padding: ${styles.cellPadding}; font-size: ${styles.normalFontSize};">${formatNumber(record.SupplierTotal)}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-                <tfoot>
-                    <tr style="background: #f0f0f0;">
-                        <td colspan="2" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">${tr("මෙම පිටුවේ එකතුව")}</td>
-                        <td class="text-right" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">  </td>
-                        <td style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">  </td>
-                        <td class="text-center" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">${pageTotalPacks}</td>
-                        <td class="text-right" style="font-size: ${styles.smallFontSize}; font-weight: bold; padding: ${styles.cellPadding};">${formatNumber(pageTotalSales)}</td>
-                    </tr>
-                </tfoot>
-            </table>
-
-            ${isLastPage ? `
-            <div class="totals-section">
-                <div class="total-row"><span>${tr("මුළු එකතුව:")}</span><span>${tr("රු.")} ${formatNumber(grandTotalSales)}</span></div>
-                <div class="total-row"><span>${tr("මලු වියදම:")}</span><span>${tr("රු.")} ${formatNumber(grandTotalPackCost)}</span></div>
-                <div class="total-row"><span>${tr("අත්තිකාරම්:")}</span><span style="color: red !important;">${tr("රු. -")}${formatNumber(grandAdvanceAmount)}</span></div>
-                ${grandPaidAmount > 0 ? `<div class="total-row"><span>${tr("ගෙවූ මුදල:")}</span><span>${tr("රු. -")}${formatNumber(grandPaidAmount)}</span></div>` : ''}
-                <div class="net-total">
-                    <span>${tr("ගෙවිය යුතු මුදල:")}</span>
-                    <span>${tr("රු.")} ${formatNumber(grandNetPayable)}</span>
-                </div>
-                ${farmerLoanTotal !== 0 ? `<div class="total-row"><span>${tr("පෙර ණය:")}</span><span>${tr("රු.")} ${Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>` : ''}
-            </div>
-
-            <div class="item-summary" style="border-bottom: 0.3mm solid #000; padding: 2mm 1mm; font-size: ${styles.smallFontSize}; font-weight: bold;">${itemSummaryHtml(Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks })))}</div>
-            
-            <div class="footer">
-                ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}
-                <div style="margin-top: 1mm; font-size: ${styles.tinyFontSize};">${date} | ${time}</div>
-            </div>
-            ` : `
-            <div class="footer" style="margin-top: 2.6mm; text-align: center; font-size: ${styles.smallFontSize}; border-top: 0.3mm dashed #000; padding-top: 1.6mm;">
-                ${tr("*** කරුණාකර පහත පිටුවට හැරෙන්න ***")}
-            </div>
-            `}
-        </div>
-    `;
-        };
-
-        // Generate all pages
-        let allPagesHTML = '';
-        if (supplierDetails.length === 0) {
-            allPagesHTML = `
-        <div class="bill-border">
-            <div class="header">
-                <div class="shop-name">${SHOP_NAME}</div>
-                <div class="shop-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
-                <div class="shop-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
-            </div>
-            
-            <div class="info-row">
-                <div>${tr("කේතය:")} ${(selectedSupplier || '').toUpperCase()}</div>
-                <div>${tr("අංකය:")} ${currentBillNo || ''}</div>
-                <div>${tr("දිනය:")} ${date}</div>
-                <div>${tr("වේලාව:")} ${time}</div>
-            </div>
-            
-            <div style="text-align: center; padding: 6.5mm; font-size: ${styles.headerFontSize}; font-weight: bold;">
-                ${tr("අයිතම නොමැත")}
-            </div>
-            
-            <div class="footer">
-                ${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}
-                <div style="margin-top: 1mm; font-size: ${styles.tinyFontSize};">${date} | ${time}</div>
-            </div>
-        </div>
-    `;
-        } else {
-            itemPages.forEach((page, idx) => {
-                allPagesHTML += generatePage(page, idx + 1, idx === itemPages.length - 1);
-            });
-        }
-
-        return `
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        
-        body { 
-            font-family: 'Iskoola Pota', Arial, sans-serif; 
-            background: #f0f0f0; 
-            padding: 0;
-            margin: 0;
-        }
-
-        .bill-border { 
-            width: ${styles.containerWidth}; 
-            max-width: ${styles.containerWidth};
-            min-width: ${styles.containerWidth};
-            background: white;
-            padding: ${styles.padding};
-            margin: ${topMargin} auto 0 auto;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            page-break-after: always;
-            page-break-inside: avoid;
-        }
-
-        @media print {
-            body { 
-                background: white; 
-                padding: 0; 
-                margin: 0;
-            }
-            .bill-border { 
-                box-shadow: none; 
-                margin: 0 auto !important;
-                page-break-after: always;
-                page-break-inside: avoid;
-            }
-            /* A4 sheet with a margin inside the printer's printable area, so nothing is cut off */
-            @page { 
-                size: A4 portrait;
-                margin: 12mm 10mm;
-            }
-        }
-
-        div, span, p, td, th, strong, .shop-name, .shop-address, .shop-phone, 
-        .info-row, .total-row, .net-total, .footer, .header-continued { 
-            color: #000 !important; 
-            font-weight: bold !important; 
-        }
-
-        .header { 
-            text-align: center; 
-            border-bottom: 0.5mm solid #000; 
-            padding-bottom: 1.6mm; 
-            margin-bottom: 1.6mm; 
-        }
-        
-        .header-continued {
-            text-align: center;
-            border-bottom: 0.3mm solid #000;
-            padding-bottom: 1.3mm;
-            margin-bottom: 1.6mm;
-        }
-        
-        .continued-label {
-            font-size: ${styles.smallFontSize};
-            font-weight: bold;
-            color: #333;
-        }
-        
-        .shop-name { 
-            font-size: ${styles.headerFontSize}; 
-            margin-bottom: 1mm; 
-            font-weight: 900 !important;
-            color: #000 !important;
-        }
-        .shop-address, .shop-phone { 
-            font-size: ${styles.shopFontSize}; 
-            margin: 0.7mm 0; 
-            font-weight: bold;
-        }
-
-        .info-row { 
-            display: flex; 
-            justify-content: space-between; 
-            margin-bottom: 1.6mm; 
-            padding: 1.3mm; 
-            border: 0.3mm solid #000; 
-            font-size: ${styles.normalFontSize};
-            font-weight: bold;
-        }
-
-        table { 
-            width: 100%; 
-            border-collapse: collapse; 
-            margin-bottom: 1.6mm;
-            table-layout: fixed;
-        }
-        
-        th { 
-            border: 0.3mm solid #000; 
-            padding: ${styles.cellPadding}; 
-            background: #eee; 
-            font-weight: bold;
-        }
-        
-        td { 
-            border: 0.2mm solid #000; 
-            vertical-align: top;
-            font-weight: bold;
-        }
-
-        .text-right { text-align: right; }
-        .text-center { text-align: center; }
-
-        .totals-section { 
-            margin-top: 1.6mm; 
-            border-top: 0.3mm solid #000; 
-            padding-top: 1.6mm;
-        }
-        
-        .total-row { 
-            display: flex; 
-            justify-content: space-between; 
-            padding: 1mm 0; 
-            font-size: ${styles.totalRowFontSize};
-            font-weight: bold;
-        }
-        
-        .net-total { 
-            display: flex; 
-            justify-content: space-between; 
-            padding: 1.6mm 1mm; 
-            border-top: 0.5mm solid #000; 
-            border-bottom: 0.5mm solid #000;
-            font-size: ${styles.netTotalFontSize};
-            margin-top: 1.3mm; 
-            background: #f9f9f9;
-            font-weight: bold;
-        }
-
-        .footer { 
-            margin-top: 2.6mm; 
-            text-align: center; 
-            font-size: ${styles.smallFontSize}; 
-            border-top: 0.3mm dashed #000; 
-            padding-top: 1.6mm; 
-            font-weight: bold;
-        }
-    </style>
-</head>
-<body>
-    ${allPagesHTML}
-</body>
-</html>`;
+        return A4BillDocument({
+            partyLabel: tr("ගොවියා:"),
+            partyCode: selectedSupplier,
+            billNo: currentBillNo, date, time,
+            columns: [
+                { title: tr("වර්ගය"), width: '26%' },
+                { title: tr("මලු"), width: '9%', align: 'center' },
+                { title: tr("බර"), width: '15%', align: 'right' },
+                { title: tr("මිල"), width: '13%', align: 'right' },
+                { title: tr("ගනු"), width: '17%', align: 'center' },
+                { title: tr("එකතුව"), width: '20%', align: 'right' },
+            ],
+            rows: billLines.map(r => [
+                r.item_name || '', r.packs || 0, a4Amount(formatNumber(r.weight), 7), a4Amount(formatNumber(r.SupplierPricePerKg), 5),
+                `<span class="a4-code">${(r.customer_code || '').toUpperCase()}</span>`, a4Amount(formatNumber(r.SupplierTotal), 8),
+            ]),
+            totalCells: [tr("එකතුව"), totalPacksSum, a4Amount(formatNumber(totalWeight), 7), '', '', a4Amount(formatNumber(totalsupplierSales), 8)],
+            totals: [
+                { label: tr("මුළු එකතුව:"), amount: rs(formatNumber(totalsupplierSales)) },
+                { label: tr("මලු වියදම:"), amount: rs(formatNumber(totalCustomerPackCost)) },
+                { label: tr("අත්තිකාරම්:"), amount: `${tr("රු. -")}${formatNumber(advanceAmount)}` },
+                ...(paidAmountValue > 0 ? [{ label: tr("ගෙවූ මුදල:"), amount: `${tr("රු. -")}${formatNumber(paidAmountValue)}` }] : []),
+                { label: tr("ගෙවිය යුතු මුදල:"), amount: rs(formatNumber(netPayable)), grand: true },
+                ...(farmerLoanTotal !== 0 ? [{ label: tr("පෙර ණය:"), amount: rs(Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) }] : []),
+            ],
+            summaryHtml: itemSummaryHtml(Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks }))),
+        });
     }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalWeight, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled, itemSummaryData]);
 
     const getBillContent = useCallback((currentBillNo) => {
@@ -1615,13 +1271,11 @@ const SupplierReport = () => {
         // Pause auto-refresh while the print window is open
         isPrintingOrUpdatingRef.current = true;
 
-        // 🎯 ONLY apply top margin for A4 format
         const isA4 = printFormat === 'a4';
-        const topMargin = "20mm"; // Only used for A4
 
         // Full print document for a bill number (the number of a new bill is only known after Print)
         const buildDocument = (billNo) => {
-            const content = isA4 ? getA4Content(billNo, "98mm", topMargin) : getBillContent(billNo);
+            const content = isA4 ? getA4Content(billNo) : getBillContent(billNo);
             return `
         <!DOCTYPE html>
         <html>
@@ -1784,7 +1438,7 @@ const SupplierReport = () => {
 
         const onClose = () => setShowBillPreview(false);
         const isA4 = printFormat === 'a4';
-        const previewHtml = isA4 ? getA4Content(selectedBillNo, "98mm", "20mm") : getBillContent(selectedBillNo);
+        const previewHtml = isA4 ? getA4Content(selectedBillNo) : getBillContent(selectedBillNo);
 
         return (
             <div
