@@ -1203,7 +1203,7 @@ const SupplierReport = () => {
             ],
             rows: billLines.map(r => [
                 r.item_name || '', r.packs || 0, a4Amount(formatNumber(r.weight), 7), a4Amount(formatNumber(r.SupplierPricePerKg), 5),
-                `<span class="a4-code">${(r.customer_code || '').toUpperCase()}</span>`, a4Amount(formatNumber(r.SupplierTotal), 8),
+                (r.customer_code || '').toUpperCase(), a4Amount(formatNumber(r.SupplierTotal), 8),
             ]),
             totalCells: [tr("එකතුව"), totalPacksSum, a4Amount(formatNumber(totalWeight), 7), '', '', a4Amount(formatNumber(totalsupplierSales), 8)],
             totals: [
@@ -1280,7 +1280,7 @@ const SupplierReport = () => {
         <!DOCTYPE html>
         <html>
             <head>
-                <title>Print Bill</title>
+                <title>${isA4 ? '&#8203;' /* Chrome prints the title at the top of the sheet */ : 'Print Bill'}</title>
                 <style>
                     /* CRITICAL FIX: Force margins in print */
                     * {
