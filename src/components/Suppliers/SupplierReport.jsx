@@ -1280,7 +1280,7 @@ const SupplierReport = () => {
         <!DOCTYPE html>
         <html>
             <head>
-                <title>${isA4 ? '&#8203;' /* Chrome prints the title at the top of the sheet */ : 'Print Bill'}</title>
+                <title>Print Bill</title>
                 <style>
                     /* CRITICAL FIX: Force margins in print */
                     * {

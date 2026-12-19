@@ -71,7 +71,6 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>&#8203;</title>
     <style>
         @media print {
             html, body { margin: 0; padding: 0; background: #fff; }
@@ -98,7 +97,7 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
         .a4-bill .a4-phone { font-size: 4.8mm; line-height: 1.2; text-align: center; padding-bottom: 1mm; }
         .a4-bill .a4-row { display: flex; justify-content: space-between; gap: 2mm; font-size: 3.8mm; white-space: nowrap; padding-bottom: 1mm; }
         .a4-bill .a4-head th { border: 0.3mm solid #000; background: #eee; padding: 0.6mm 0.8mm; font-size: 3.4mm; }
-        .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 0.4mm 0.8mm; font-size: 3.6mm; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
+        .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 0.7mm 0.8mm; font-size: 3.6mm; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
         .a4-bill .a4-item .a4-long { font-size: 3mm; }
         .a4-bill .a4-sum td { background: #f0f0f0; border-top: 0.5mm solid #000; }
         .a4-bill .a4-empty { border: 0.2mm solid #000; padding: 6mm; text-align: center; font-size: 4.6mm; }
