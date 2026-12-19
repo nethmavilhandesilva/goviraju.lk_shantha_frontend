@@ -1291,7 +1291,7 @@ const SupplierReport = () => {
                     
                     @media print {
                         @page {
-                            ${isA4 ? 'size: A4 portrait; margin: 12mm 10mm;' : 'margin: 0; size: 80mm auto;'}
+                            ${isA4 ? '' /* set by the A4 bill itself */ : 'margin: 0; size: 80mm auto;'}
                         }
                         body {
                             margin: 0 !important;

@@ -43,11 +43,19 @@ const withPageGaps = (bill) => `
             <tbody><tr><td>${bill}</td></tr></tbody>
         </table>`;
 
+const A4_SHEET_HEIGHT_MM = 148;   // the paper really in the printer
+const A4_TOP_MM = 12;
+const A4_BOTTOM_GAP_MM = 11;      // left empty at the bottom of the sheet (holds the page number)
+
 /**
  * A4 bill used for both customers and suppliers: a complete print document.
- * The bill is ONE table that flows over as many pages as it needs. Its head (shop details, the
- * customer / supplier code, bill number, column titles) repeats on every page, and no row is ever
- * split between two pages.
+ * The shop details and the large code are printed once, on the first page. The items are ONE table
+ * that flows over as many pages as needed; its small head (code, bill number, column titles)
+ * repeats on every page, and no row is ever split between two pages.
+ *
+ * The shop's "A4" printer is loaded with small sheets (about 105 x 148 mm) while the printer
+ * itself is set to A4: anything lower than 148 mm on the page misses the paper. So the page stays
+ * A4 (that keeps the bill centred on the sheet) and the bottom margin ends each page in time.
  *
  *   columns: [{ title, width, align }]     rows: [[cell html, ...]]
  *   totals:  [{ label, amount, grand }]    (amounts already formatted)
@@ -66,11 +74,10 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
     <style>
         @media print {
             html, body { margin: 0; padding: 0; background: #fff; }
-            /* A margin inside the printer's printable area, so nothing is cut off */
             @page {
                 size: A4 portrait;
-                margin: 12mm 10mm;
-                @bottom-center { content: counter(page) " / " counter(pages); font: bold 3.4mm Arial, sans-serif; }
+                margin: ${A4_TOP_MM}mm 10mm ${297 - A4_SHEET_HEIGHT_MM + A4_BOTTOM_GAP_MM}mm;
+                @bottom-center { content: counter(page) " / " counter(pages); font: bold 3.4mm Arial, sans-serif; vertical-align: top; padding-top: 1mm; }
             }
         }
         .a4-bill, .a4-bill * { margin: 0; padding: 0; box-sizing: border-box; color: #000; font-weight: bold; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -80,42 +87,43 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
         .a4-bill tr { page-break-inside: avoid; break-inside: avoid; }
         .a4-bill tr.a4-flow { page-break-inside: auto; break-inside: auto; }
         .a4-bill .a4-plain { border: 0; text-align: left; background: #fff; }
-        .a4-bill .a4-shop { border-top: 0.6mm solid #000; padding: 1.5mm 0 2mm; font-size: 8.4mm; line-height: 1.25; font-weight: 900; text-align: center; white-space: nowrap; }
-        .a4-bill .a4-boxes { display: flex; justify-content: space-between; align-items: stretch; gap: 3mm; padding-bottom: 2mm; }
-        .a4-bill .a4-box { display: flex; align-items: center; justify-content: center; border: 0.5mm solid #000; padding: 1mm 2.5mm; font-size: 7.4mm; line-height: 1.2; font-weight: 900; white-space: nowrap; }
+        .a4-bill .a4-shop { border-top: 0.6mm solid #000; padding: 1mm 0; font-size: 8mm; line-height: 1.2; font-weight: 900; text-align: center; white-space: nowrap; }
+        .a4-bill .a4-boxes { display: flex; justify-content: space-between; align-items: stretch; gap: 3mm; padding-bottom: 1mm; }
+        .a4-bill .a4-box { display: flex; align-items: center; justify-content: center; border: 0.5mm solid #000; padding: 0.5mm 2.5mm; font-size: 7.4mm; line-height: 1.15; font-weight: 900; white-space: nowrap; }
         .a4-bill .a4-party { flex: 1; gap: 2mm; }
         .a4-bill .a4-party small { font-size: 4.2mm; }
         .a4-bill .a4-party b { font-weight: 900; white-space: normal; overflow-wrap: anywhere; }
-        .a4-bill .a4-address { font-size: 4.6mm; text-align: center; white-space: nowrap; }
-        .a4-bill .a4-phone { font-size: 5mm; text-align: center; padding-bottom: 1.5mm; }
-        .a4-bill .a4-row { display: flex; justify-content: space-between; gap: 2mm; font-size: 4.2mm; white-space: nowrap; padding-bottom: 1.5mm; }
-        .a4-bill .a4-head th { border: 0.3mm solid #000; background: #eee; padding: 1mm 0.8mm; font-size: 3.4mm; }
-        .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 1mm 0.8mm; font-size: 3.6mm; line-height: 1.25; vertical-align: middle; overflow-wrap: anywhere; }
+        .a4-bill .a4-address { font-size: 4.4mm; line-height: 1.2; text-align: center; white-space: nowrap; }
+        .a4-bill .a4-phone { font-size: 4.8mm; line-height: 1.2; text-align: center; padding-bottom: 1mm; }
+        .a4-bill .a4-row { display: flex; justify-content: space-between; gap: 2mm; font-size: 3.8mm; white-space: nowrap; padding-bottom: 1mm; }
+        .a4-bill .a4-head th { border: 0.3mm solid #000; background: #eee; padding: 0.6mm 0.8mm; font-size: 3.4mm; }
+        .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 0.7mm 0.8mm; font-size: 3.6mm; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
         .a4-bill .a4-item .a4-code { font-size: 4.2mm; font-weight: 900; }
         .a4-bill .a4-item .a4-long { font-size: 3mm; }
         .a4-bill .a4-sum td { background: #f0f0f0; border-top: 0.5mm solid #000; }
         .a4-bill .a4-empty { border: 0.2mm solid #000; padding: 6mm; text-align: center; font-size: 4.6mm; }
-        .a4-bill .a4-total { display: flex; justify-content: space-between; gap: 2mm; padding: 1mm; font-size: 4mm; }
+        .a4-bill .a4-total { display: flex; justify-content: space-between; gap: 2mm; padding: 0.4mm 1mm; font-size: 3.8mm; }
         .a4-bill .a4-total span { white-space: nowrap; }
-        .a4-bill .a4-grand { border-top: 0.5mm solid #000; border-bottom: 0.5mm solid #000; margin: 1mm 0; padding: 1.6mm 1mm; font-size: 4.8mm; }
-        .a4-bill .a4-summary { border-top: 0.3mm solid #000; border-bottom: 0.3mm solid #000; padding: 2mm 1mm; font-size: 3.4mm; }
-        .a4-bill .a4-thanks { padding-top: 2mm; text-align: center; font-size: 3.4mm; }
+        .a4-bill .a4-grand { border-top: 0.5mm solid #000; border-bottom: 0.5mm solid #000; margin: 0.6mm 0 1mm; padding: 1mm; font-size: 4.8mm; }
+        .a4-bill .a4-summary { border-bottom: 0.3mm solid #000; padding: 1mm; font-size: 3.3mm; }
+        .a4-bill .a4-thanks { padding-top: 1mm; text-align: center; font-size: 3.2mm; }
     </style>
 </head>
 <body>
     <div class="a4-bill">
+        <div class="a4-shop">${SHOP_NAME}</div>
+        <div class="a4-boxes">
+            <div class="a4-box">${SHOP_STALL_NO}</div>
+            <div class="a4-box a4-party"><small>${partyLabel}</small><b>${(partyCode || '').toUpperCase()}</b></div>
+        </div>
+        <div class="a4-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
+        <div class="a4-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
         <table>
             <colgroup>${columns.map(c => `<col style="width:${c.width};">`).join('')}</colgroup>
             <thead>
                 <tr><th colspan="${span}" class="a4-plain">
-                    <div class="a4-shop">${SHOP_NAME}</div>
-                    <div class="a4-boxes">
-                        <div class="a4-box">${SHOP_STALL_NO}</div>
-                        <div class="a4-box a4-party"><small>${partyLabel}</small><b>${(partyCode || '').toUpperCase()}</b></div>
-                    </div>
-                    <div class="a4-address">${tr("දඹුල්ල විශේෂ ආර්ථික මධ්‍යස්ථානය")}</div>
-                    <div class="a4-phone">${tr("දුරකථන:")} ${SHOP_PHONE}</div>
                     <div class="a4-row">
+                        <span>${(partyCode || '').toUpperCase()}</span>
                         <span>${tr("අංකය:")} ${billNo ?? ''}</span>
                         <span>${tr("දිනය:")} ${date}</span>
                         <span>${time}</span>
@@ -539,7 +547,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, globalLoanAmount =
             { title: tr("එකතුව"), width: '22%', align: 'right' },
         ],
         rows: itemsList.map(item => [
-            item.id, `${item.name}<br>${item.code}`, a4Amount(formatNumber(item.weight), 7), a4Amount(formatNumber(item.price), 6), item.packs, a4Amount(formatNumber(item.total)),
+            item.id, `${item.name} ${item.code}`, a4Amount(formatNumber(item.weight), 7), a4Amount(formatNumber(item.price), 6), item.packs, a4Amount(formatNumber(item.total)),
         ]),
         totalCells: ['', tr("එකතුව"), a4Amount(formatNumber(totalWeight), 7), '', totalPacks, a4Amount(formatNumber(totalSales))],
         totals: [
