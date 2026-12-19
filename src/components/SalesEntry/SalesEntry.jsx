@@ -766,6 +766,13 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
 const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
 
+// Net weight of a NEW line: the bags are taken off, and 1 kg more when the item is ticked in the
+// item list (never below 0). Must match Item::netWeight() in the backend. A saved record already
+// holds its net weight, so editing one does not take the 1 kg off again.
+const netWeightOf = (item, weight, packs, isEditing) => {
+    const net = weight - (parseFloat(item?.bag_real_price) || 0) * packs;
+    return item?.deduct_one_kg && !isEditing && net > 0 ? Math.max(Math.round((net - 1) * 1000) / 1000, 0) : net;
+};
 const initialFormData = { customer_code: "", customer_name: "", supplier_code: "", code: "", item_code: "", item_name: "", weight: "", price_per_kg: "", pack_due: "", total: "", packs: "", given_amount: "", pack_cost: "", telephone_no: "", kuliya: "", };
 const fieldOrder = ["telephone_no", "customer_code_input", "customer_code_select", "supplier_code", "item_code_select", "weight", "price_per_kg_grid_item", "packs", "kuliya"];
 const skipMap = { telephone_no: "customer_code_input", customer_code_input: "supplier_code", customer_code_select: "supplier_code", given_amount: "supplier_code", supplier_code: "item_code_select", item_code_select: "weight", price_per_kg: "packs", price_per_kg_grid_item: "packs", packs: "kuliya", kuliya: null };
@@ -985,25 +992,25 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             formData.item_code,
             parseFloat(formData.weight) || 0,
             parseInt(formData.packs) || 0,
-            items
+            items,
+            state.editingSaleId !== null
         );
         setFormData(prev => (prev.kuliya === autoKuliya ? prev : { ...prev, kuliya: autoKuliya }));
-    }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged]);
+    }, [formData.item_code, formData.weight, formData.packs, items, state.isKuliyaManuallyChanged, state.editingSaleId]);
 
     // Kuliya rule:
     //   item has a kuliya per bag (pack_due, "මල්ලක කුලිය") -> pack_due × packs
     //       (before packs are entered, one bag's kuliya is shown)
     //   item has none -> by net weight: under 50 kg = the weight, 50 kg or more = 50
     // Must match calculateKuliya() in the backend's SalesEntryController.php.
-    const calculateKuliyaLocally = (itemCode, weight, packs, items) => {
+    const calculateKuliyaLocally = (itemCode, weight, packs, items, isEditing) => {
         const selectedItem = items.find(i => String(i.no) === String(itemCode));
         const perBag = parseFloat(selectedItem?.pack_due) || 0;
         if (perBag > 0) {
             return Math.round(perBag * (packs > 0 ? packs : 1) * 100) / 100;
         }
         if (!weight) return "";
-        const bagWeightPerUnit = parseFloat(selectedItem?.bag_real_price) || 0;
-        const netWeight = weight - bagWeightPerUnit * packs;
+        const netWeight = netWeightOf(selectedItem, weight, packs, isEditing);
         if (netWeight <= 0) return 0;
         if (netWeight >= 50) return 50;
         return Math.round(netWeight * 100) / 100;
@@ -1690,7 +1697,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
 
             // Show the item's kuliya straight away (the auto-fill effect keeps it in step
             // with packs/weight afterwards)
-            const instantKuliya = calculateKuliyaLocally(item.no, parsedWeight, parsedPacks, items);
+            const instantKuliya = calculateKuliyaLocally(item.no, parsedWeight, parsedPacks, items, state.editingSaleId !== null);
             setFormData(prev => ({ ...prev, kuliya: instantKuliya }));
 
             refs.weight.current?.focus();
@@ -2130,7 +2137,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const selectedItem = items.find(i => String(i.no) === String(formData.item_code));
         const grossWeight = parseFloat(formData.weight) || 0;
         const packsNum = parseInt(formData.packs) || 0;
-        const netWeight = grossWeight - (parseFloat(selectedItem?.bag_real_price) || 0) * packsNum;
+        const netWeight = netWeightOf(selectedItem, grossWeight, packsNum, isEditing);
         const optimisticFields = {
             supplier_code: payload.supplier_code,
             customer_code: payload.customer_code,
