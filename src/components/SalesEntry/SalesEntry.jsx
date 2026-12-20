@@ -766,7 +766,7 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
 const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
 
-// Tick on the billing screen: every NEW line weighs 1 kg less and its pack cost is Rs. 100
+// Tick on the billing screen: every NEW line weighs 1 kg less per pack and its pack cost is Rs. 100
 // instead of the item's own pack cost. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
 const TICK_KG = 1;
 const TICK_PACK_COST = 100;
@@ -983,12 +983,24 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
     const isEditingLine = state.editingSaleId !== null;
     const isTicked = isEditingLine ? Number(formData.extra_pack_cost) > 0 : !!state.lessOneKg;
     const newLineTickKg = !isEditingLine && state.lessOneKg ? TICK_KG : 0;
+    const packsOf = (value) => parseInt(value) || 0;
     const handleTickChange = (checked) => {
         if (!isEditingLine) { updateState({ lessOneKg: checked, errors: {} }); return; }
-        const weight = round3((parseFloat(formData.weight) || 0) + (checked ? -TICK_KG : TICK_KG));
-        if (weight <= 0) { updateState({ errors: { form: tr("බර 1kg ට වඩා වැඩි විය යුතුය") } }); return; }
+        const kg = TICK_KG * packsOf(formData.packs);
+        const weight = round3((parseFloat(formData.weight) || 0) + (checked ? -kg : kg));
+        if (weight <= 0) { updateState({ errors: { form: tr("බර මදි: මල්ලකට 1kg බැගින් අඩු වේ") } }); return; }
         setFormData(prev => ({ ...prev, weight: String(weight), extra_pack_cost: checked ? TICK_PACK_COST : 0 }));
         updateState({ isKuliyaManuallyChanged: false, errors: {} });
+    };
+    // Saved ticked line: its weight follows the number of packs, 1 kg per pack
+    const handlePacksChange = (value) => {
+        setFormData(prev => {
+            const follow = isEditingLine && isTicked && prev.weight !== "" && !isNaN(parseFloat(prev.weight));
+            const weight = follow
+                ? String(round3(parseFloat(prev.weight) + TICK_KG * (packsOf(prev.packs) - packsOf(value))))
+                : prev.weight;
+            return { ...prev, packs: value, weight };
+        });
     };
     // Auto-fill Kuliya when the item, weight or packs change (unless the cashier typed their own
     // amount). Computed here with no server round-trip; the value in the field is what gets saved.
@@ -1019,7 +1031,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         }
         if (!weight) return "";
         const bagWeightPerUnit = parseFloat(selectedItem?.bag_real_price) || 0;
-        const netWeight = round3(weight - bagWeightPerUnit * packs - tickKg);
+        const netWeight = round3(weight - bagWeightPerUnit * packs - tickKg * packs);
         if (netWeight <= 0) return 0;
         if (netWeight >= 50) return 50;
         return Math.round(netWeight * 100) / 100;
@@ -2097,9 +2109,9 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const selectedItem = items.find(i => String(i.no) === String(formData.item_code));
         const grossWeight = parseFloat(formData.weight) || 0;
         const packsNum = parseInt(formData.packs) || 0;
-        const netWeight = round3(grossWeight - (parseFloat(selectedItem?.bag_real_price) || 0) * packsNum - newLineTickKg);
-        if (newLineTickKg && netWeight <= 0) {
-            updateState({ errors: { form: tr("බර 1kg ට වඩා වැඩි විය යුතුය") } });
+        const netWeight = round3(grossWeight - (parseFloat(selectedItem?.bag_real_price) || 0) * packsNum - newLineTickKg * packsNum);
+        if (isTicked && netWeight <= 0) {
+            updateState({ errors: { form: tr("බර මදි: මල්ලකට 1kg බැගින් අඩු වේ") } });
             refs.weight.current?.focus();
             refs.weight.current?.select();
             return;
@@ -3145,7 +3157,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
                                                                 handleInputChange(id, newValue);
                                                             }
                                                         } else if (/^\d*\.?\d*$/.test(e.target.value)) {
-                                                            handleInputChange(id, e.target.value);
+                                                            if (id === 'packs') handlePacksChange(e.target.value);
+                                                            else handleInputChange(id, e.target.value);
                                                             if (id === 'weight' || id === 'packs') {
                                                                 updateState({ isKuliyaManuallyChanged: false });
                                                             }
