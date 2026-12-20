@@ -1704,7 +1704,7 @@ const SupplierReport = () => {
                             <td style={tdStyle}>{formatDecimal((record?.total || 0) - (record?.CustomerPackLabour || 0))}</td>
                             <td style={tdStyle}>{record.SupplierTotal}</td>
                             <td style={tdStyle}>{record.commission_amount}</td>
-                            <td style={tdStyle}>{record.CustomerPackCost}</td>
+                            <td style={tdStyle}>{Math.round((parseFloat(record.CustomerPackCost) || 0) * 100) / 100}</td>
                         </tr>
                     );
                 })}
