@@ -34,7 +34,11 @@ const weightReduction = (sale) => {
     return { real: reduced + less, reduced, less };
 };
 const kg = (n) => `${parseFloat((n || 0).toFixed(3))} kg`;
-const weightNoteHtml = (r) => `<span>${tr("මුළු බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span>`;
+// One row per ticked line: item code, weight on the scale, weight after the reduction. They go in one box.
+const weightNotesHtml = (sales) => sales.map(s => {
+    const r = weightReduction(s);
+    return r ? `<div><b>${s.item_code || s.item_name || ''}</b><span>${tr("මුළු බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span></div>` : '';
+}).join('');
 
 /**
  * Thermal bills print with no page margin, so on a bill longer than one sheet the lines next to a
@@ -75,13 +79,13 @@ const A4_BOTTOM_GAP_MM = 11;      // left empty at the bottom of the sheet (hold
  *
  *   columns: [{ title, width, align }]     rows: [[cell html, ...]]
  *   totals:  [{ label, amount, grand }]    (amounts already formatted)
- *   rowNotes: [html or null]  a line under that row
+ *   notesHtml: rows for the box under the summary
  */
-export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, columns, rows, totalCells, totals = [], summaryHtml = '', rowNotes = [], width = '98mm' }) => {
+export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, columns, rows, totalCells, totals = [], summaryHtml = '', notesHtml = '', width = '98mm' }) => {
     const span = columns.length;
     const cells = (tag, values) => columns.map((c, i) => `<${tag} style="text-align:${c.align || 'left'};">${values[i] ?? ''}</${tag}>`).join('');
     const body = rows.length
-        ? rows.map((r, i) => `<tr class="a4-item">${cells('td', r)}</tr>${rowNotes[i] ? `<tr class="a4-item a4-note"><td colspan="${span}"><div>${rowNotes[i]}</div></td></tr>` : ''}`).join('') + (totalCells ? `<tr class="a4-item a4-sum">${cells('td', totalCells)}</tr>` : '')
+        ? rows.map(r => `<tr class="a4-item">${cells('td', r)}</tr>`).join('') + (totalCells ? `<tr class="a4-item a4-sum">${cells('td', totalCells)}</tr>` : '')
         : `<tr><td colspan="${span}" class="a4-empty">${tr("අයිතම නොමැත")}</td></tr>`;
 
     return `<!DOCTYPE html>
@@ -116,11 +120,13 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
         .a4-bill .a4-head th { border: 0.3mm solid #000; background: #eee; padding: 0.6mm 0.8mm; font-size: 3.4mm; }
         .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 0.7mm 0.8mm; font-size: 3.6mm; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
         .a4-bill .a4-item .a4-long { font-size: 3mm; }
-        .a4-bill .a4-note { page-break-before: avoid; break-before: avoid; }
-        .a4-bill .a4-note td { background: #f0f0f0; }
-        .a4-bill .a4-note div { display: flex; justify-content: center; align-items: center; gap: 2.5mm; white-space: nowrap; }
-        .a4-bill .a4-note b { font-size: 4.2mm; font-weight: 900; }
-        .a4-bill .a4-note i { font-style: normal; }
+        .a4-bill .a4-notes { border: 0.5mm solid #000; border-radius: 2mm; margin: 1.5mm 0 1mm; padding: 0.5mm 2mm; }
+        .a4-bill .a4-notes div { display: grid; grid-template-columns: 13mm 1fr 5mm 1.14fr; align-items: baseline; column-gap: 1mm; padding: 0.6mm 0; font-size: 3.5mm; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
+        .a4-bill .a4-notes div + div { border-top: 0.2mm dashed #000; }
+        .a4-bill .a4-notes b { font-size: 4mm; font-weight: 900; }
+        .a4-bill .a4-notes span { text-align: right; }
+        .a4-bill .a4-notes i { text-align: center; }
+        .a4-bill .a4-notes i { font-style: normal; }
         .a4-bill .a4-sum td { background: #f0f0f0; border-top: 0.5mm solid #000; }
         .a4-bill .a4-empty { border: 0.2mm solid #000; padding: 6mm; text-align: center; font-size: 4.6mm; }
         .a4-bill .a4-total { display: flex; justify-content: space-between; gap: 2mm; padding: 0.4mm 1mm; font-size: 3.8mm; }
@@ -157,7 +163,7 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
                 <tr><td colspan="${span}" class="a4-plain">
                     ${totals.map(t => `<div class="a4-total${t.grand ? ' a4-grand' : ''}"><span>${t.label}</span><span>${t.amount}</span></div>`).join('')}
                 </td></tr>
-                <tr class="a4-flow"><td colspan="${span}" class="a4-plain"><div class="a4-summary">${summaryHtml}</div></td></tr>` : ''}
+                <tr class="a4-flow"><td colspan="${span}" class="a4-plain"><div class="a4-summary">${summaryHtml}</div>${notesHtml ? `<div class="a4-notes">${notesHtml}</div>` : ''}</td></tr>` : ''}
                 <tr><td colspan="${span}" class="a4-plain"><div class="a4-thanks">${tr("*** ස්තුතියි! නැවත පැමිණෙන්න ***")}</div></td></tr>
             </tbody>
         </table>
@@ -227,10 +233,7 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
     const finalGrandTotal = totalSales + totalPackCost + totalKuliyaSum;
 
     // Each record: item name on its own line, then packs / weight / price / value
-    // and, when the shop took 1 kg off per pack, the real and the reduced weight
-    const itemsHtml = uniqueSalesData.map(s => {
-        const reduction = weightReduction(s);
-        return `
+    const itemsHtml = uniqueSalesData.map(s => `
                 <tbody class="cb-item">
                     <tr>${showSupplierCodes
                         ? `<td colspan="3" class="cb-item-name">${s.item_name || ''}</td><td class="cb-supplier">${(s.supplier_code || '').toUpperCase()}</td>`
@@ -240,10 +243,10 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
                         <td>${formatAmount(s.weight)}</td>
                         <td>${formatAmount(s.price_per_kg)}</td>
                         <td>${formatAmount(s.weight * s.price_per_kg)}</td>
-                    </tr>${reduction ? `
-                    <tr><td colspan="4" class="cb-note"><div>${weightNoteHtml(reduction)}</div></td></tr>` : ''}
-                </tbody>`;
-    }).join('');
+                    </tr>
+                </tbody>`).join('');
+
+    const notesHtml = weightNotesHtml(uniqueSalesData);
 
     const summaryHtml = Object.entries(consolidatedSummary)
         .map(([name, d]) => `<span>(${name} ${formatWeight(d.totalWeight)}/${d.totalPacks})</span>`)
@@ -293,10 +296,12 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
             .cust-bill .cb-supplier { padding-top: 2px; font-size: 14px; line-height: 1.2; vertical-align: bottom; overflow-wrap: anywhere; }
             .cust-bill .cb-item-values td { padding-top: 0; padding-bottom: 1px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
             .cust-bill .cb-item-values td:first-child { padding-left: 24px; }
-            .cust-bill tr > td.cb-note { padding: 1px var(--cb-inset) 5px; }
-            .cust-bill .cb-note div { display: flex; justify-content: center; align-items: center; gap: 5px; border: 1px dashed #000; border-radius: 4px; padding: 2px 3px; font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
-            .cust-bill .cb-note b { font-size: 13.5px; font-weight: 900; }
-            .cust-bill .cb-note i { font-style: normal; }
+            .cust-bill .cb-notes { margin: 0 4px 14px; border: 1.5px solid #000; border-radius: 6px; padding: 2px 5px; }
+            .cust-bill .cb-notes div { display: grid; grid-template-columns: 33px 1fr 11px 1.14fr; align-items: baseline; column-gap: 2px; padding: 3px 0; font-size: 10px; line-height: 1.3; font-weight: bold; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
+            .cust-bill .cb-notes div + div { border-top: 1px dashed #000; }
+            .cust-bill .cb-notes b { font-size: 12.5px; font-weight: 900; }
+            .cust-bill .cb-notes span { text-align: right; }
+            .cust-bill .cb-notes i { font-style: normal; }
             .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }
             .cust-bill .cb-totals td { padding: 2px 0; vertical-align: middle; }
             .cust-bill .cb-totals .cb-label { padding-left: 24px; font-size: 13px; white-space: nowrap; }
@@ -349,7 +354,8 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
                 </tbody>
             </table></div>
 
-            <div class="cb-summary">${summaryHtml}</div>
+            <div class="cb-summary"${notesHtml ? ' style="border-bottom:0;padding-bottom:8px;"' : ''}>${summaryHtml}</div>${notesHtml ? `
+            <div class="cb-notes">${notesHtml}</div>` : ''}
         </div>`)}
     </body>
     </html>`;
@@ -579,7 +585,7 @@ export const A4BillHTML = ({ salesData, billNo, customerName, globalLoanAmount =
         rows: itemsList.map(item => [
             item.id, `${item.name} ${item.code}`, a4Amount(formatNumber(item.weight), 7), a4Amount(formatNumber(item.price), 6), item.packs, a4Amount(formatNumber(item.total)),
         ]),
-        rowNotes: uniqueSalesData.map(s => { const r = weightReduction(s); return r && weightNoteHtml(r); }),
+        notesHtml: weightNotesHtml(uniqueSalesData),
         totalCells: ['', tr("එකතුව"), a4Amount(formatNumber(totalWeight), 7), '', totalPacks, a4Amount(formatNumber(totalSales))],
         totals: [
             { label: tr("භාණ්ඩ එකතුව:"), amount: rs(totalSales) },
