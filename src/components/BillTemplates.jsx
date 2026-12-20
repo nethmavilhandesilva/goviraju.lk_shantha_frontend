@@ -34,7 +34,7 @@ const weightReduction = (sale) => {
     return { real: reduced + less, reduced, less };
 };
 const kg = (n) => `${parseFloat((n || 0).toFixed(3))} kg`;
-const weightNoteHtml = (r) => `<span>${tr("සැබෑ බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span>`;
+const weightNoteHtml = (r) => `<span>${tr("මුළු බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span>`;
 
 /**
  * Thermal bills print with no page margin, so on a bill longer than one sheet the lines next to a

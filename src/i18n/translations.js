@@ -425,7 +425,7 @@ const EN = {
     "නව භාණ්ඩය එක් කරන්න (Add New Item)": "Add New Item",
     "මල්ලක අගය": "Pack Value",
     "මල්ලක කුලිය": "Pack Kuliya",
-    "සැබෑ බර": "Real weight",
+    "මුළු බර": "Total weight",
     "අඩු කළ පසු": "Reduced to",
     "බර මදි: මල්ලකට 1kg බැගින් අඩු වේ": "The weight is too low: 1kg is taken off per pack",
     "සත්‍ය බර (": "Actual Weight (",
