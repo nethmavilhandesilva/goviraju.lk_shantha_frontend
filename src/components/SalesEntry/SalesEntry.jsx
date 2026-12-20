@@ -766,8 +766,8 @@ const ContextMenu = React.memo(({ show, onClose, onUpdate, selectionCriteria, se
 const decimalFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatDecimal = (value) => decimalFormatter.format(Number(value || 0));
 
-// Tick on the billing screen: every NEW line weighs 1 kg less per pack and its pack cost is Rs. 100 in
-// total (however many packs) instead of the item's own pack cost. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
+// Tick on the billing screen: every NEW line weighs 1 kg less per pack and its pack cost is Rs. 100
+// per pack instead of the item's own pack cost. Same numbers as Sale::TICK_KG / TICK_PACK_COST in the backend.
 const TICK_KG = 1;
 const TICK_PACK_COST = 100;
 const round3 = (n) => Math.round(n * 1000) / 1000;
@@ -2178,8 +2178,7 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             packs: packsNum,
             total: netWeight * payload.price_per_kg,
             Kuliya: payload.kuliya || 0,
-            // bills multiply this by packs, so the Rs. 100 is shared over them
-            CustomerPackCost: extraPackCost ? extraPackCost / Math.max(packsNum, 1) : parseFloat(selectedItem?.pack_cost) || 0,
+            CustomerPackCost: extraPackCost || parseFloat(selectedItem?.pack_cost) || 0,
             extra_pack_cost: extraPackCost,
             _pending: true,
         };
