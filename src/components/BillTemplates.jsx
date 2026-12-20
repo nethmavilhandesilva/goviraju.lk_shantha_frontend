@@ -34,10 +34,10 @@ const weightReduction = (sale) => {
     return { real: reduced + less, reduced, less };
 };
 const kg = (n) => `${parseFloat((n || 0).toFixed(3))} kg`;
-// One row per ticked line: item code, weight on the scale, weight after the reduction. They go in one box.
+// One row per ticked line: item name, then the weight on the scale and the weight after the reduction. They go in one box.
 const weightNotesHtml = (sales) => sales.map(s => {
     const r = weightReduction(s);
-    return r ? `<div><b>${s.item_code || s.item_name || ''}</b><span>${tr("මුළු බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span></div>` : '';
+    return r ? `<div><b class="name">${s.item_name || s.item_code || ''}</b><span>${tr("මුළු බර")} <b>${kg(r.real)}</b></span><i>&#10132;</i><span>${tr("අඩු කළ පසු")} <b>${kg(r.reduced)}</b></span></div>` : '';
 }).join('');
 
 /**
@@ -121,10 +121,11 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
         .a4-bill .a4-item td { border: 0.2mm solid #000; padding: 0.7mm 0.8mm; font-size: 3.6mm; line-height: 1.2; vertical-align: middle; overflow-wrap: anywhere; }
         .a4-bill .a4-item .a4-long { font-size: 3mm; }
         .a4-bill .a4-notes { border: 0.5mm solid #000; border-radius: 2mm; margin: 1.5mm 0 1mm; padding: 0.5mm 2mm; }
-        .a4-bill .a4-notes div { display: grid; grid-template-columns: 13mm 1fr 5mm 1.14fr; align-items: baseline; column-gap: 1mm; padding: 0.6mm 0; font-size: 3.5mm; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
+        .a4-bill .a4-notes div { display: grid; grid-template-columns: 1fr 5mm 1.14fr; align-items: baseline; column-gap: 1mm; padding: 0.6mm 0; font-size: 3.5mm; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
         .a4-bill .a4-notes div + div { border-top: 0.2mm dashed #000; }
         .a4-bill .a4-notes b { font-size: 4mm; font-weight: 900; }
-        .a4-bill .a4-notes span { text-align: right; }
+        .a4-bill .a4-notes .name { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+        .a4-bill .a4-notes span + i + span { text-align: right; }
         .a4-bill .a4-notes i { text-align: center; }
         .a4-bill .a4-notes i { font-style: normal; }
         .a4-bill .a4-sum td { background: #f0f0f0; border-top: 0.5mm solid #000; }
@@ -297,10 +298,11 @@ export const ThermalBillHTML = ({ salesData, billNo, customerName, globalLoanAmo
             .cust-bill .cb-item-values td { padding-top: 0; padding-bottom: 1px; font-size: 13px; line-height: 1.2; white-space: nowrap; }
             .cust-bill .cb-item-values td:first-child { padding-left: 24px; }
             .cust-bill .cb-notes { margin: 0 4px 14px; border: 1.5px solid #000; border-radius: 6px; padding: 2px 5px; }
-            .cust-bill .cb-notes div { display: grid; grid-template-columns: 33px 1fr 11px 1.14fr; align-items: baseline; column-gap: 2px; padding: 3px 0; font-size: 10px; line-height: 1.3; font-weight: bold; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
+            .cust-bill .cb-notes div { display: grid; grid-template-columns: 1fr 14px 1.14fr; align-items: baseline; column-gap: 3px; padding: 3px 0; font-size: 11px; line-height: 1.3; font-weight: bold; white-space: nowrap; page-break-inside: avoid; break-inside: avoid; }
             .cust-bill .cb-notes div + div { border-top: 1px dashed #000; }
-            .cust-bill .cb-notes b { font-size: 12.5px; font-weight: 900; }
-            .cust-bill .cb-notes span { text-align: right; }
+            .cust-bill .cb-notes b { font-size: 13px; font-weight: 900; }
+            .cust-bill .cb-notes .name { grid-column: 1 / -1; font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+            .cust-bill .cb-notes span + i + span { text-align: right; }
             .cust-bill .cb-notes i { font-style: normal; }
             .cust-bill .cb-totals-wrap { border-top: 1px solid #000; padding: 0 var(--cb-inset); }
             .cust-bill .cb-totals td { padding: 2px 0; vertical-align: middle; }
