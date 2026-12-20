@@ -427,8 +427,6 @@ const EN = {
     "මල්ලක කුලිය": "Pack Kuliya",
     "සැබෑ බර": "Real weight",
     "අඩු කළ පසු": "Reduced to",
-    "ඔබ වෙනුවෙන් අඩු කළ බර": "Weight taken off for you",
-    "සාධාරණ බර • අවංක සේවය": "Fair weight • Honest service",
     "බර මදි: මල්ලකට 1kg බැගින් අඩු වේ": "The weight is too low: 1kg is taken off per pack",
     "සත්‍ය බර (": "Actual Weight (",
     "අයිතමය සංස්කරණය කරන්න (Edit Item)": "Edit Item",
