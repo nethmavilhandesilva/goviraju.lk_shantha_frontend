@@ -916,8 +916,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
         const combinedMap = new Map();
 
         salesData.forEach(sale => {
-            // Create a unique key based on supplier_code, item_code, and price_per_kg
-            const key = `${sale.supplier_code}|${sale.item_code}|${sale.price_per_kg}`;
+            // Create a unique key based on supplier_code, item_code, price_per_kg and the -1kg tick
+            const key = `${sale.supplier_code}|${sale.item_code}|${sale.price_per_kg}|${sale.extra_pack_cost > 0}`;
 
             if (combinedMap.has(key)) {
                 // Combine existing record with new one
