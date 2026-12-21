@@ -25,6 +25,8 @@ const FinancialReport = () => {
     const [rangeCash, setRangeCash] = useState('0');
     const [appliedRangeCash, setAppliedRangeCash] = useState(0);
     const appliedOpeningCash = appliedRange ? appliedRangeCash : savedOpeningCash;
+    // Tick next to cash in hand: add unprinted customer bills and take off unprinted supplier amounts
+    const [includeUnprinted, setIncludeUnprinted] = useState(false);
 
     // State for financial report
     const [financialData, setFinancialData] = useState({
@@ -44,6 +46,8 @@ const FinancialReport = () => {
         lastBillTime: '',
         firstBillNo: '',
         lastBillNo: '',
+        unprintedBillsTotal: 0,
+        unprintedSupplierTotal: 0,
         companyName: SHOP_NAME,
         reportDate: new Date().toLocaleString(),
     });
@@ -115,6 +119,8 @@ const FinancialReport = () => {
                     lastBillTime: data.lastBillTime || 'N/A',
                     firstBillNo: data.firstBillNo || 'N/A',
                     lastBillNo: data.lastBillNo || 'N/A',
+                    unprintedBillsTotal: data.unprintedBillsTotal || 0,
+                    unprintedSupplierTotal: data.unprintedSupplierTotal || 0,
                 }));
             } else {
                 setError('Failed to load financial report');
@@ -229,7 +235,14 @@ const FinancialReport = () => {
     //   cash in hand = received - paid; the second figure also leaves the kuliya out
     const totalReceived = salesTotal + appliedOpeningCash + loansReceived;
     const totalPaid = supplierTotal + kuliyaTotal + loansPaid;
-    const cashInHand = totalReceived - totalPaid;
+    const baseCashInHand = totalReceived - totalPaid;
+    // Unprinted bills live in today's sales table only, so the tick applies to the open day
+    const unprintedBillsTotal = financialData.unprintedBillsTotal;
+    const unprintedSupplierTotal = financialData.unprintedSupplierTotal;
+    const unprintedApplied = includeUnprinted && !appliedRange;
+    const cashInHand = unprintedApplied
+        ? baseCashInHand + unprintedBillsTotal - unprintedSupplierTotal
+        : baseCashInHand;
     const cashInHandLessKuliya = cashInHand - kuliyaTotal;
 
     // Print: one organised A4 page (black and white), whatever the number of loan rows
@@ -409,8 +422,23 @@ const FinancialReport = () => {
                             <span className="fr-summary-value ms-auto">{formatNumber(totalPaid)}</span>
                         </div>
                         <div className="fr-summary-row">
-                            <span className="fr-summary-label">{tr("ඇතැති මුදල")}</span>
+                            <label className="fr-summary-label" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', margin: 0 }}>
+                                {!appliedRange && (
+                                    <input
+                                        type="checkbox"
+                                        checked={includeUnprinted}
+                                        onChange={(e) => setIncludeUnprinted(e.target.checked)}
+                                        style={{ width: '22px', height: '22px', cursor: 'pointer' }}
+                                    />
+                                )}
+                                {tr("ඇතැති මුදල")}
+                            </label>
                             <span className="fr-summary-value">{formatNumber(cashInHand)}</span>
+                            {unprintedApplied && (
+                                <span className="fr-summary-value" style={{ fontSize: '0.6em' }}>
+                                    ({formatNumber(baseCashInHand)} + {formatNumber(unprintedBillsTotal)} - {formatNumber(unprintedSupplierTotal)})
+                                </span>
+                            )}
                             <span className="fr-summary-label ms-auto">{tr("කුලී මුදල අඩු නොකර ඇතැති මුදල :")}</span>
                             <span className="fr-summary-value">{formatNumber(cashInHandLessKuliya)}</span>
                         </div>
