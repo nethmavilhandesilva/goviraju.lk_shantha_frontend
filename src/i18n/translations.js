@@ -313,6 +313,7 @@ const EN = {
     "බිල මුද්‍රණය / Print bill —": "Print bill —",
     "ගොවි බිල මුද්‍රණය / Print supplier bill —": "Print supplier bill —",
     "මුද්‍රණය කිරීමට දත්ත නොමැත!": "No data to print!",
+    "මිල 1 ලෙස ඇති අයිතම මුද්‍රණය කළ නොහැක. කරුණාකර නිවැරදි මිල ඇතුළත් කරන්න.": "Items with a price of 1 cannot be printed. Please enter the correct price.",
     "මිල 0 ලෙස ඇති අයිතම මුද්‍රණය කළ නොහැක.": "Items with a price of 0 cannot be printed.",
     "මුද්‍රණය අසාර්ථකයි": "Printing failed",
     "මුද්‍රණය කිරීමේදී දෝෂයක් ඇති විය. / Printing failed, please try again.": "Printing failed, please try again.",

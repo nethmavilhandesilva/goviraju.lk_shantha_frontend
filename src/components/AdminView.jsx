@@ -2,6 +2,7 @@
 import React, { useState, useMemo, forwardRef, useImperativeHandle } from 'react';
 import { ThermalBillHTML, A4BillHTML, SupplierThermalBillHTML } from './BillTemplates';
 import { printHtml } from '../utils/printHtml';
+import { priceOneError } from '../utils/priceCheck';
 import { SHOP_NAME, SHOP_PHONE } from '../config/shop';
 import { tr } from '../i18n';
 
@@ -107,6 +108,9 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
             currentLoan = parseFloat(customerRecord.loan_amount) || 0;
         }
 
+        const priceError = priceOneError(sales);
+        if (priceError) { alert(priceError); return; }
+
         // Generate HTML using the imported template
         const receiptHtml = ThermalBillHTML({ 
             salesData: sales, 
@@ -147,6 +151,8 @@ const AdminView = forwardRef(({ allSales, customers, items, suppliers }, ref) =>
 
 
         const openFarmerPrint = () => {
+            const priceError = priceOneError(sales);
+            if (priceError) { alert(priceError); return; }
             // Shared farmer bill layout (same as the supplier report print)
             const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>@page { size: 80mm auto; margin: 0; } @media print { html, body { margin: 0; padding: 0; } }</style></head><body>${SupplierThermalBillHTML({
                 supplierCode: displayName,

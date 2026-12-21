@@ -3,6 +3,7 @@ import React, { useMemo, useEffect, useState, useCallback } from 'react';
 import { SHOP_NAME } from '../../config/shop';
 import api from '../../api';
 import { tr } from '../../i18n';
+import { priceOneError } from '../../utils/priceCheck';
 
 // Props needed: data fetched by parent (details, isLoading), identifiers (supplierCode, billNo, isUnprintedBill), and parent callback (onClose/onDone).
 const SupplierDetailsPanel = ({ 
@@ -187,6 +188,8 @@ const SupplierDetailsPanel = ({
             console.log('Cannot print: No details available.');
             return;
         }
+        const priceError = priceOneError(details);
+        if (priceError) { alert(priceError); return; }
 
         let finalBillNo = billNo;
 

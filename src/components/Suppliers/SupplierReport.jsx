@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
+import { priceOneError } from '../../utils/priceCheck';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n';
 
@@ -1267,6 +1268,8 @@ const SupplierReport = () => {
     // F4: open the app's own print window. Nothing is marked printed until Print is pressed.
     const handlePrint = useCallback(() => {
         if (!supplierDetails || supplierDetails.length === 0) return;
+        const priceError = priceOneError(supplierDetails);
+        if (priceError) { alert(priceError); return; }
 
         // Pause auto-refresh while the print window is open
         isPrintingOrUpdatingRef.current = true;

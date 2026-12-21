@@ -3,6 +3,7 @@
 import React, { useMemo, useEffect, useState, useCallback } from 'react';
 import api from '../../api'; // Axios instance with credentials (from src/api.js)
 import { tr } from '../../i18n';
+import { priceOneError } from '../../utils/priceCheck';
 import { itemSummaryHtml } from '../BillTemplates';
 import { SHOP_NAME } from '../../config/shop';
 
@@ -297,6 +298,8 @@ const SupplierDetailsModal = ({ isOpen, onClose, supplierCode, billNo: initialBi
             console.log('Cannot print: No details available.');
             return;
         }
+        const priceError = priceOneError(details);
+        if (priceError) { alert(priceError); return; }
 
         let finalBillNo = billNo;
 

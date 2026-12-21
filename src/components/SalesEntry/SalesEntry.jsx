@@ -9,6 +9,7 @@ import ImagePreviewModal from '../ImagePreviewModal';
 import { SHOP_PHONE } from '../../config/shop';
 import { BACKEND_URL } from '../../config/paths';
 import { printHtml } from '../../utils/printHtml';
+import { priceOneError } from '../../utils/priceCheck';
 import PrintPreviewDialog from '../PrintPreviewDialog';
 import { tr } from '../../i18n';
 import { useMaster, queryClient, salesKey } from '../../lib/queryClient';
@@ -2623,6 +2624,8 @@ export default function SalesEntry({ printMode: propPrintMode = 'thermal', setPr
             alert(tr("මිල 0 ලෙස ඇති අයිතම මුද්‍රණය කළ නොහැක."));
             return;
         }
+        const priceError = priceOneError(salesData);
+        if (priceError) { alert(priceError); return; }
 
         const customerCode = salesData[0].customer_code || "N/A";
         const customerName = salesData[0].customer_code || salesData[0].customer_code || customerCode;

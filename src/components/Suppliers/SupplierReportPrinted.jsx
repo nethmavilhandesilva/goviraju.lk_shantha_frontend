@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { SHOP_PHONE } from '../../config/shop';
 import { STORAGE_URL } from '../../config/paths';
 import { tr } from '../../i18n';
+import { priceOneError } from '../../utils/priceCheck';
 
 const SupplierReport = () => {
     const navigate = useNavigate();
@@ -552,6 +553,8 @@ const handleUnprintedBillClick = async (supplierCode, billNo) => {
 
     const handlePrint = useCallback(async () => {
         if (!supplierDetails || supplierDetails.length === 0) return;
+        const priceError = priceOneError(supplierDetails);
+        if (priceError) { alert(priceError); return; }
 
         let finalBillNo = selectedBillNo;
 
