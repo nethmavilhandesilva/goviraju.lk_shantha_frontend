@@ -25,7 +25,7 @@ const FinancialReport = () => {
     const [rangeCash, setRangeCash] = useState('0');
     const [appliedRangeCash, setAppliedRangeCash] = useState(0);
     const appliedOpeningCash = appliedRange ? appliedRangeCash : savedOpeningCash;
-    // Tick next to cash in hand: add unprinted customer bills and take off unprinted supplier amounts
+    // Tick next to cash in hand: take off unprinted customer bills and add unprinted supplier amounts
     const [includeUnprinted, setIncludeUnprinted] = useState(false);
 
     // State for financial report
@@ -241,7 +241,7 @@ const FinancialReport = () => {
     const unprintedSupplierTotal = financialData.unprintedSupplierTotal;
     const unprintedApplied = includeUnprinted && !appliedRange;
     const cashInHand = unprintedApplied
-        ? baseCashInHand + unprintedBillsTotal - unprintedSupplierTotal
+        ? baseCashInHand - unprintedBillsTotal + unprintedSupplierTotal
         : baseCashInHand;
     const cashInHandLessKuliya = cashInHand - kuliyaTotal;
 
@@ -436,7 +436,7 @@ const FinancialReport = () => {
                             <span className="fr-summary-value">{formatNumber(cashInHand)}</span>
                             {unprintedApplied && (
                                 <span className="fr-summary-value" style={{ fontSize: '0.6em' }}>
-                                    ({formatNumber(baseCashInHand)} + {formatNumber(unprintedBillsTotal)} - {formatNumber(unprintedSupplierTotal)})
+                                    ({formatNumber(baseCashInHand)} - {formatNumber(unprintedBillsTotal)} + {formatNumber(unprintedSupplierTotal)})
                                 </span>
                             )}
                             <span className="fr-summary-label ms-auto">{tr("කුලී මුදල අඩු නොකර ඇතැති මුදල :")}</span>
