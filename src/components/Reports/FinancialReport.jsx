@@ -232,7 +232,8 @@ const FinancialReport = () => {
     // Same as the desktop day-end report:
     //   received = sales + morning drawer cash + loans/other money received
     //   paid     = farmers (after commission) + kuliya + loans/expenses paid out
-    //   cash in hand = received - paid; the second figure also leaves the kuliya out
+    //   cash in hand = received - paid; the second figure is the cash without the kuliya taken off
+    //   (kuliya not yet paid out to the porters), so the kuliya is added back
     const totalReceived = salesTotal + appliedOpeningCash + loansReceived;
     const totalPaid = supplierTotal + kuliyaTotal + loansPaid;
     const baseCashInHand = totalReceived - totalPaid;
@@ -243,7 +244,7 @@ const FinancialReport = () => {
     const cashInHand = unprintedApplied
         ? baseCashInHand - unprintedBillsTotal + unprintedSupplierTotal
         : baseCashInHand;
-    const cashInHandLessKuliya = cashInHand - kuliyaTotal;
+    const cashInHandLessKuliya = cashInHand + kuliyaTotal;
 
     // Print: one organised A4 page (black and white), whatever the number of loan rows
     const handlePrint = () => {
