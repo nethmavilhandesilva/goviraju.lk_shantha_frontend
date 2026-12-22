@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { SupplierThermalBillHTML, A4BillDocument, a4Amount, itemSummaryHtml } from '../BillTemplates';
+import { SupplierThermalBillHTML, SupplierA4BillHTML, itemSummaryHtml } from '../BillTemplates';
 import api from "../../api";
 import { useNavigate } from 'react-router-dom';
 import { SHOP_NAME, SHOP_PHONE, SHOP_STALL_NO } from '../../config/shop';
@@ -1159,65 +1159,34 @@ const SupplierReport = () => {
         };
     }, [supplierDetails]);
 
-    // A4 bill: amounts are worked out here, the layout is shared with the customer bill (A4BillDocument)
-    const getA4Content = useCallback((currentBillNo) => {
-        const date = new Date().toLocaleDateString('si-LK');
-        const time = new Date().toLocaleTimeString('si-LK', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    // A4 bill (small A4 sheets): laid out like the shop's old printed farmer bill (SupplierA4BillHTML);
+    // the amounts are the same as on the thermal bill
+    const getA4Content = useCallback(() => {
+        const now = new Date();
+        const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const paidAmountValue = parseFloat(payingAmount) || 0;
         const netPayable = totalsupplierSales - advanceAmount - paidAmountValue + totalCustomerPackCost;
-
-        // Format numbers WITHOUT unnecessary decimal places
-        const formatNumber = (num) => {
-            if (typeof num !== 'number' && typeof num !== 'string') return '0';
-            const number = parseFloat(num);
-            if (isNaN(number)) return '0';
-
-            if (Number.isInteger(number)) {
-                return number.toLocaleString('en-US');
-            }
-
-            const roundedToWhole = Math.round(number);
-            if (Math.abs(number - roundedToWhole) < 0.001) {
-                return roundedToWhole.toLocaleString('en-US');
-            }
-
-            return number.toLocaleString('en-US', {
-                minimumFractionDigits: 0,
-                maximumFractionDigits: 2
-            });
-        };
-
-        const rs = (text) => `${tr("රු.")} ${text}`;
         const billLines = isBulkPrintEnabled ? combineSupplierBillLines(supplierDetails) : supplierDetails;
 
-        return A4BillDocument({
-            partyLabel: tr("ගොවියා:"),
-            partyCode: selectedSupplier,
-            billNo: currentBillNo, date, time,
-            columns: [
-                { title: tr("වර්ගය"), width: '26%' },
-                { title: tr("මලු"), width: '9%', align: 'center' },
-                { title: tr("බර"), width: '15%', align: 'right' },
-                { title: tr("මිල"), width: '13%', align: 'right' },
-                { title: tr("ගනු"), width: '17%', align: 'center' },
-                { title: tr("එකතුව"), width: '20%', align: 'right' },
-            ],
-            rows: billLines.map(r => [
-                r.item_name || '', r.packs || 0, a4Amount(formatNumber(r.weight), 7), a4Amount(formatNumber(r.SupplierPricePerKg), 5),
-                (r.customer_code || '').toUpperCase(), a4Amount(formatNumber(r.SupplierTotal), 8),
-            ]),
-            totalCells: [tr("එකතුව"), totalPacksSum, a4Amount(formatNumber(totalWeight), 7), '', '', a4Amount(formatNumber(totalsupplierSales), 8)],
-            totals: [
-                { label: tr("මුළු එකතුව:"), amount: rs(formatNumber(totalsupplierSales)) },
-                { label: tr("මලු වියදම:"), amount: rs(formatNumber(totalCustomerPackCost)) },
-                { label: tr("අත්තිකාරම්:"), amount: `${tr("රු. -")}${formatNumber(advanceAmount)}` },
-                ...(paidAmountValue > 0 ? [{ label: tr("ගෙවූ මුදල:"), amount: `${tr("රු. -")}${formatNumber(paidAmountValue)}` }] : []),
-                { label: tr("ගෙවිය යුතු මුදල:"), amount: rs(formatNumber(netPayable)), grand: true },
-                ...(farmerLoanTotal !== 0 ? [{ label: tr("පෙර ණය:"), amount: rs(Math.abs(farmerLoanTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) }] : []),
+        return SupplierA4BillHTML({
+            supplierCode: selectedSupplier,
+            date,
+            lines: billLines.map(r => ({
+                itemName: r.item_name || '', packs: parseFloat(r.packs) || 0, weight: r.weight,
+                price: r.SupplierPricePerKg, total: r.SupplierTotal,
+            })),
+            totalPacks: totalPacksSum,
+            totalSales: totalsupplierSales,
+            rows: [
+                { label: tr("මලු"), amount: totalCustomerPackCost },
+                ...(advanceAmount ? [{ label: tr("අත්තිකාරම්"), amount: advanceAmount, minus: true }] : []),
+                ...(paidAmountValue > 0 ? [{ label: tr("ගෙවූ මුදල"), amount: paidAmountValue, minus: true }] : []),
+                { label: tr("එකතුව"), amount: netPayable, grand: true },
+                ...(farmerLoanTotal !== 0 ? [{ label: tr("පෙර ණය"), amount: Math.abs(farmerLoanTotal) }] : []),
             ],
             summaryHtml: itemSummaryHtml(Object.entries(itemSummaryData).map(([name, d]) => ({ name, weight: d.totalWeight, packs: d.totalPacks }))),
         });
-    }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalWeight, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled, itemSummaryData]);
+    }, [selectedSupplier, supplierDetails, totalsupplierSales, advanceAmount, payingAmount, totalPacksSum, totalCustomerPackCost, farmerLoanTotal, isBulkPrintEnabled, itemSummaryData]);
 
     const getBillContent = useCallback((currentBillNo) => {
         // Amounts are worked out exactly as before; only the layout is shared (SupplierThermalBillHTML)

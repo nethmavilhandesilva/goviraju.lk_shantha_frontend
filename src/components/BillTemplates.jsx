@@ -173,6 +173,105 @@ export const A4BillDocument = ({ partyLabel, partyCode, billNo, date, time, colu
 </html>`;
 };
 
+/**
+ * Supplier (farmer) bill on the small A4 sheets, laid out like the shop's old printed farmer bill:
+ *   [අයිතිය : CODE]                       [B-2-3]
+ *   ශාන්ත ට්‍රේඩර්ස්
+ *   address / phone                        දිනය : 2026-12-19
+ *   වර්ගය | මලු | බර | මිල | එකතුව        (this heading block repeats on every page)
+ *   item lines ... total packs and total, then මලු, (advance / paid if any), එකතුව, item summary.
+ *   The heading must stay under a quarter of the printable height (about 31 mm), or Chrome stops repeating it.
+ *   lines: [{ itemName, packs, weight, price, total }]   rows: [{ label, amount, minus, grand }]
+ */
+export const SupplierA4BillHTML = ({ supplierCode, date, lines = [], totalPacks = 0, totalSales = 0, rows = [], summaryHtml = '', width = '98mm' }) => {
+    const n2 = (v) => (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const plain2 = (v) => (parseFloat(v) || 0).toFixed(2);
+    const p = (v) => String(parseFloat((parseFloat(v) || 0).toFixed(3)));
+    const body = lines.map(l => `
+                <tr class="sa-line">
+                    <td class="sa-name">${l.itemName || ''}</td>
+                    <td class="c">${p(l.packs)}</td>
+                    <td>${n2(l.weight)}</td>
+                    <td>${n2(l.price)}</td>
+                    <td>${n2(l.total)}</td>
+                </tr>`).join('');
+    const rowsHtml = rows.map(r => `
+                <tr class="sa-amt${r.grand ? ' sa-grand' : ''}"><td class="sa-label" colspan="3">${r.label}</td><td colspan="2"><span>${r.minus ? '- ' : ''}${plain2(r.amount)}</span></td></tr>`).join('');
+
+    return `<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @media print {
+            html, body { margin: 0; padding: 0; background: #fff; }
+            @page {
+                size: A4 portrait;
+                margin: ${A4_TOP_MM}mm 10mm ${297 - A4_SHEET_HEIGHT_MM + A4_BOTTOM_GAP_MM}mm;
+                @bottom-center { content: counter(page) " / " counter(pages); font: bold 3.4mm Arial, sans-serif; vertical-align: top; padding-top: 1mm; }
+            }
+        }
+        .sa-bill, .sa-bill * { margin: 0; padding: 0; box-sizing: border-box; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .sa-bill { width: ${width}; max-width: 100%; margin: 0 auto; background: #fff; font-family: Arial, 'Iskoola Pota', 'Nirmala UI', 'Noto Sans Sinhala', sans-serif; font-size: 3.6mm; line-height: 1.3; }
+        .sa-bill table { width: 100%; border-collapse: collapse; table-layout: fixed; background: #fff; }
+        .sa-bill thead { display: table-header-group; }
+        .sa-bill tr { page-break-inside: avoid; break-inside: avoid; }
+        .sa-bill td, .sa-bill th { text-align: right; vertical-align: bottom; font-weight: normal; }
+        .sa-bill .sa-frame { border-left: 0.3mm solid #000; border-right: 0.3mm solid #000; }
+        .sa-bill .sa-top { display: flex; justify-content: space-between; align-items: center; padding: 0.6mm 1.5mm 0; }
+        .sa-bill .sa-owner { display: flex; align-items: center; gap: 1.5mm; font-size: 3.4mm; }
+        .sa-bill .sa-box { border: 0.4mm solid #000; padding: 0 4mm; font-size: 5mm; font-weight: bold; line-height: 1.2; text-align: center; min-width: 22mm; }
+        .sa-bill .sa-stall { border: 0.4mm solid #000; padding: 0 2mm; font-size: 5mm; font-weight: bold; line-height: 1.2; }
+        .sa-bill .sa-shop { padding: 0.5mm 1.5mm 0; font-size: 6.2mm; font-weight: 900; line-height: 1.15; text-align: left; white-space: nowrap; }
+        .sa-bill .sa-info { display: flex; justify-content: space-between; align-items: flex-end; padding: 0 1.5mm 0.5mm; font-size: 3mm; line-height: 1.2; text-align: left; }
+        .sa-bill .sa-info .sa-date { font-size: 3.6mm; white-space: nowrap; }
+        .sa-bill .sa-head th { border-top: 0.3mm solid #000; border-bottom: 0.3mm solid #000; padding: 0.3mm 1.2mm; font-size: 3.2mm; line-height: 1.2; }
+        .sa-bill .sa-line td { padding: 0.35mm 1.2mm; font-size: 3.6mm; line-height: 1.25; white-space: nowrap; }
+        .sa-bill .c, .sa-bill th.c { text-align: center; }
+        .sa-bill .sa-name, .sa-bill th.sa-name { text-align: left; overflow: hidden; text-overflow: clip; }
+        .sa-bill .sa-sum td { border-top: 0.3mm solid #000; padding: 1mm 1.2mm 1.4mm; font-size: 3.9mm; }
+        .sa-bill .sa-amt td { padding: 0.7mm 1.2mm; font-size: 3.7mm; vertical-align: middle; }
+        .sa-bill .sa-amt .sa-label { text-align: left; padding-left: 4mm; }
+        .sa-bill .sa-grand td span { display: inline-block; min-width: 26mm; border-top: 0.3mm solid #000; border-bottom: 0.9mm double #000; padding: 0.8mm 0; font-size: 4.6mm; font-weight: bold; }
+        .sa-bill .sa-summary { padding: 1.5mm 1mm 0; font-size: 3.4mm; text-align: left; }
+        .sa-bill .sa-summary span { display: inline-block; margin-right: 2mm; }
+        .sa-bill .sa-empty td { padding: 6mm; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="sa-bill">
+        <table class="sa-frame">
+            <colgroup><col style="width:31%;"><col style="width:11%;"><col style="width:18%;"><col style="width:17%;"><col style="width:23%;"></colgroup>
+            <thead>
+                <tr><th colspan="5">
+                    <div class="sa-top">
+                        <div class="sa-owner">${tr("අයිතිය :")} <span class="sa-box">${(supplierCode || '').toUpperCase()}</span></div>
+                        <div class="sa-stall">${SHOP_STALL_NO}</div>
+                    </div>
+                    <div class="sa-shop">${SHOP_NAME}</div>
+                    <div class="sa-info">
+                        <div>${tr("විශේෂ ආර්ථික මධ්‍යස්ථානය දඹුල්ල")}<br>${tr("දුර :")} ${SHOP_PHONE}</div>
+                        <div class="sa-date">${tr("දිනය :")} &nbsp;${date}</div>
+                    </div>
+                </th></tr>
+                <tr class="sa-head">
+                    <th class="sa-name">${tr("වර්ගය")}</th>
+                    <th class="c">${tr("මලු")}</th>
+                    <th>${tr("බර")}</th>
+                    <th>${tr("මිල")}</th>
+                    <th>${tr("එකතුව")}</th>
+                </tr>
+            </thead>
+            <tbody>${body || `<tr class="sa-empty"><td colspan="5">${tr("අයිතම නොමැත")}</td></tr>`}
+                <tr class="sa-sum"><td></td><td class="c">${p(totalPacks)}</td><td></td><td></td><td>${plain2(totalSales)}</td></tr>${rowsHtml}
+            </tbody>
+        </table>
+        ${summaryHtml ? `<div class="sa-summary">${summaryHtml}</div>` : ''}
+    </div>
+</body>
+</html>`;
+};
+
 // Long amounts get a smaller font instead of running out of their column
 export const a4Amount = (text, max = 9) => (String(text).length > max ? `<span class="a4-long">${text}</span>` : text);
 

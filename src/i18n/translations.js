@@ -482,6 +482,8 @@ const EN = {
     // ---- Printed sales report ----
     "බිල්පත් සංඛ්‍යාව:": "Bill Count:",
     "ගෙවූ මුදල": "Paid Amount",
+    "අයිතිය :": "Owner :",
+    "පෙර ණය": "Previous Loan",
     "ගනුදෙනු වර්ගය": "Transaction Type",
     "අත්පිට මුදල් (Cash)": "Cash",
     "ණය (Credit)": "Credit",
