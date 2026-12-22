@@ -25,7 +25,7 @@ const DayProcessModal = ({ isOpen, onClose }) => {
 
         if (
             !window.confirm(
-                `Are you sure you want to move all sales data for ${processDate} to history? This action cannot be undone.`
+                `Are you sure you want to move all sales data for ${processDate} to history? All supplier advances will be cleared to 0. This action cannot be undone.`
             )
         ) {
             return;
@@ -98,6 +98,9 @@ const DayProcessModal = ({ isOpen, onClose }) => {
                     <div className="modal-body">
                         <p className="text-muted">
                             Select the date for which sales data will be <strong>moved</strong> to the history table.
+                        </p>
+                        <p className="small fw-bold text-danger">
+                            All supplier advances (අත්තිකාරම්) are cleared to 0, so you enter new ones for the new day.
                         </p>
 
                         <div className="mb-3">
